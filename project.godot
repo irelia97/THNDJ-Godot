@@ -1,0 +1,14 @@
+config_version=5
+[application]
+config/version="0.6.16"
+config/name="东方年代记 · MOD 8.13fix HD-2D"
+run/main_scene="res://main.tscn"
+[display]
+window/size/viewport_width=800
+window/size/viewport_height=600
+window/stretch/aspect="keep"
+window/stretch/mode="canvas_items"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.03,0.06,0.08,1)

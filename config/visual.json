@@ -1,0 +1,75 @@
+{
+  "terrain": {"flow": 1.65, "ripple": 1.45, "density": 0.42},
+  "street": {
+    "laundry": "003/17/1", "frames": [0,1,2,3,0,1,2,3,4,5,6,7,8,9,10,11], "fps": 5
+  },
+  "night_maps": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    23,
+    25,
+    26,
+    27,
+    167,
+    168,
+    169
+  ],
+  "light": {
+    "blur": 0,
+    "rays_strength": 0.31,
+    "vignette": 0.92
+  },
+  "flash_strength": 1.0,
+  "battle_scale": 1.0,
+  "battle_opacity": 1.0,
+  "canopy": {
+    "sway": 0.029,
+    "wind_speed": 1.8
+  },
+  "wipe_softness": 0.1568627450980392,
+  "glow_strength": 0.6,
+  "glow_inner": 0.1,
+  "glow_outer": 0.5,
+  "fog_images": {},
+  "fog_density": 1.0,
+  "hud_theme": {
+    "ink": "191638f7",
+    "jade": "504081e6",
+    "gold": "ffe5a4",
+    "red": "9e3f76",
+    "paper": "fff7ef",
+    "rose": "ffacce",
+    "mist": "aecbff",
+    "drift": 1.0,
+    "objective": "ff374f",
+    "line_palette": [
+      "fff7ef",
+      "c890ff",
+      "ff3038",
+      "ed9797",
+      "80ffff",
+      "ff80ff",
+      "ffff80",
+      "c0c0c0"
+    ]
+  },
+  "chapter_hd": 1.0,
+  "foliage_tiles": {
+    "tmap01.png": [
+      403,
+      404,
+      405,
+      411,
+      412,
+      413,
+      419,
+      420,
+      421,
+      432
+    ]
+  }
+}

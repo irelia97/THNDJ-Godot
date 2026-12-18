@@ -1,0 +1,76 @@
+{
+  "snow": {"enabled": true, "spacing": 15.0, "fall": 14.0, "breeze": 3.0, "opacity": 0.86, "snow_cap": 4.0, "snow_seed": 37.0, "snow_cover": 0.48},
+  "ripples": {"enabled": true, "interval": 6.6, "strength": 4.6, "speed": 0.28, "origins": [[-66,-90],[85,18],[-18,116],[45,-126],[-101,45],[22,-22],[92,94],[-44,14]]},
+  "vector_logo": true,
+  "jade": {"center": [183, 94], "silver": "e0faff", "gold": "ffedab", "edge": "123653", "active_edge": "843117"},
+  "wide": {"scene_shift": 94, "menu_shift": -60, "select_offset": 10, "select_seconds": 0.16},
+  "images": {
+    "1": "menu_winter.png",
+    "6": "menu7.png",
+    "12": "menu13.png",
+    "14": "menu16.png",
+    "15": "menu18.jpg"
+  },
+  "videos": {
+    "2": "menu4.ogv",
+    "4": "menu6.ogv",
+    "8": "menu11.ogv"
+  },
+  "additive": [
+    2,
+    4,
+    8,
+    15
+  ],
+  "origins": [
+    [
+      -70,
+      10
+    ],
+    [
+      -110,
+      105
+    ],
+    [
+      -130,
+      200
+    ],
+    [
+      -110,
+      295
+    ],
+    [
+      -70,
+      390
+    ]
+  ],
+  "button_on": "menu24.png",
+  "button_off": "menu22.png",
+  "buttons": [
+    {
+      "normal": "menu33.png",
+      "selected": "menu38.png",
+      "subtitle": "menu35.png"
+    },
+    {
+      "normal": "menu41.png",
+      "selected": "menu46.png",
+      "subtitle": "menu43.png"
+    },
+    {
+      "normal": "menu49.png",
+      "selected": "menu54.png",
+      "subtitle": "menu51.png"
+    },
+    {
+      "normal": "menu57.png",
+      "selected": "menu62.png",
+      "subtitle": "menu59.png"
+    },
+    {
+      "normal": "menu21.png",
+      "selected": "menu30.png",
+      "subtitle": "menu27.png"
+    }
+  ]
+}

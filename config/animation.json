@@ -1,0 +1,9 @@
+{
+  "title_timeline": "timeline.json",
+  "scene_timeline": "stage.json",
+  "chapter_wipe": "blind.png",
+  "intro_images": {},
+  "scene_images": {},
+  "ground_contacts": {"c辉夜动作1.png": {"0": 42, "1": 41}},
+  "route_audio": {}
+}

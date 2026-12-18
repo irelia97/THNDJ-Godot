@@ -1,0 +1,101 @@
+{
+ "early": {
+  "start": [
+   "start",
+   13,
+   2
+  ],
+  "armed": [
+   "armed",
+   3,
+   0
+  ],
+  "before": [
+   "before",
+   19,
+   0,
+   0
+  ],
+  "after": [
+   "after",
+   19,
+   1,
+   0
+  ],
+  "result": [
+   "result",
+   0,
+   19,
+   1,
+   13,
+   4,
+   false
+  ]
+ },
+ "cross": {
+  "start": [
+   "start",
+   13,
+   2
+  ],
+  "armed": [
+   "armed",
+   4,
+   2
+  ],
+  "before": [
+   "before",
+   19,
+   2,
+   0
+  ],
+  "after": [
+   "after",
+   19,
+   3,
+   0
+  ],
+  "result": [
+   "result",
+   1,
+   20,
+   0,
+   14,
+   4,
+   true
+  ]
+ },
+ "alive": {
+  "start": [
+   "start",
+   13,
+   2
+  ],
+  "armed": [
+   "armed",
+   4,
+   3
+  ],
+  "before": [
+   "before",
+   19,
+   3,
+   297111
+  ],
+  "after": [
+   "after",
+   19,
+   4,
+   297111
+  ],
+  "result": [
+   "result",
+   1,
+   20,
+   0,
+   14,
+   2,
+   true
+  ]
+ }
+}

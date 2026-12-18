@@ -1,0 +1,127 @@
+extends "res://tests/scene_cut_check.gd"
+func run():
+ g=load("res://main.tscn").instantiate()
+ g.SAVE="user://water_"+str(Time.get_ticks_usec())
+ var cfg=ConfigFile.new()
+ cfg.set_value("platform","display",0)
+ cfg.save(g.SAVE+".device")
+ root.add_child(g)
+ DirAccess.remove_absolute(g.SAVE+".device")
+ b=g.combat
+ g.muted=true
+ g.set_process(false)
+ setup(7,6)
+ g.town.place(12,9,10)
+ assert(g.passages.attempt(g,0,-1)==209)
+ assert(g.passages.rim(g,270) and not g.passages.rim(g,269))
+ var bat=g.events.field[0]
+ assert(not bat[2].visible)
+ g.events.tick(3.,false)
+ assert(bat[2].visible and bat[0]==196)
+ for id in [13,14,15]:
+  var a=g.events.db.switches[str(id)]
+  g.town.place(id,a[0],a[1]+1)
+  g.player.get_child(1).frame=12
+  g.key(KEY_ENTER)
+  assert(g.events.switching)
+  g.events.animate_switch(.52)
+  if id!=15:
+   assert(g.events.lever.frame==10)
+   await photo("water-switch")
+  g.events.animate_switch(.6)
+  if id==15:
+   assert(g.mode=="talk")
+   break
+  assert(g.cut.active)
+  g.cut.tick(2.)
+  g.cut.tick(2.)
+  assert(g.mode=="field" and b.state.variables["25"]==id-6)
+  g.town.place(12,9,10)
+  if id==13:assert(g.passages.attempt(g,0,-1)==209)
+  else:
+   await photo("water-bridge")
+   for dy in [-1,1]:
+    var origin=g.cell
+    assert(g.passages.can_walk(g,origin,origin+dy*20,g.passages.occupancy(g)))
+    g.passages.attempt(g,0,dy)
+    assert(g.mode=="crossing")
+    g._process(.31)
+    await photo("water-cross")
+    g._process(.31)
+    assert(g.mode=="field" and g.cell==origin+dy*60)
+   g.town.place(15,29,4)
+   g.town.through(0)
+   if g.cut.active:
+    g.cut.tick(3.)
+    g.cut.tick(3.)
+   assert(g.map_id==12 and g.cell==120)
+   await photo("water-return")
+   g.town.place(12,8,12)
+   for row in [4,8,12,0]:
+    var eye=g.events.eye_node.get_child(1)
+    assert(eye.frame==row)
+    g.clock=.45
+    g.events.tick(.45,false)
+    assert(eye.frame==row+int(row>0))
+    await photo("water-eye-"+str(row))
+    if row:
+     assert(g.events.interact(228))
+     g.events.recover(true)
+     g.cut.tick(3.)
+     g.cut.tick(3.)
+ while g.mode=="talk":g.key(KEY_ENTER)
+ g.key(KEY_ENTER)
+ if g.cut.active:
+  g.cut.tick(2.)
+  g.cut.tick(2.)
+ assert(g.mode=="talk" and g.stage==10 and g.cell==269 and not g.player.visible)
+ g.actions.tick(2.3)
+ await photo("water-solo")
+ for j in 5:
+  g.actions.finish()
+  g.key(KEY_ENTER)
+  g.actions.tick(3.)
+ assert(g.ix==6 and g.player.position==Vector3(8.5,0,8.5) and g.player.visible)
+ assert(g.track.cast["2"].position==Vector3(10.5,0,8.5))
+ g.dialogue.sync(g)
+ g.dialogue.tick(g,3.)
+ await photo("water-youmu")
+ setup(9,7)
+ g.town.place(15,5,31)
+ assert(g.begin_side("015/11/1"))
+ assert(g.stage==39 and b.members()==[3,4] and g.party.size()==2)
+ g.finish_side()
+ assert(g.stage==9 and b.members()==[3,4])
+ print("Side event party OK")
+ setup(31,9)
+ g.town.place(11,15,37)
+ assert(g.npcs.filter(func(n):return n[1] in ["011/24/1","011/25/1","011/26/1","011/27/1"] and n[2].visible).size()==4)
+ await photo("water-rescue")
+ g.cell=int(19+37*g.m.w)
+ g.train.reset(g)
+ g.advance()
+ assert(g.ix==1 and not g.track.cast.has("12"))
+ g.ix=g.seq.size()
+ g.finish_route()
+ assert(g.stage==11 and g.mode=="talk" and g.track.cast["34"].visible)
+ g.actions.finish()
+ g.dialogue.sync(g)
+ g.dialogue.tick(g,3.)
+ await photo("water-saved")
+ g.answers["174"]=0
+ g.finish_route()
+ assert(g.stage==22 and g.party.size()==2 and b.members()==[3,4])
+ assert(g.save_game())
+ g.restore()
+ assert(g.stage==22 and g.party.size()==2 and b.members()==[3,4])
+ DirAccess.remove_absolute(g.SAVE)
+ print("Sewer switches, bridge, bat and recovery OK")
+ g.content.stop()
+ g.music.stop()
+ g.bg.stop()
+ g.title.sound.stop()
+ await create_timer(.4,true,false,true).timeout
+ g.queue_free()
+ await create_timer(.7,true,false,true).timeout
+ await process_frame
+ quit()

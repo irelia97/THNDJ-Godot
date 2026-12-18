@@ -1,0 +1,571 @@
+{
+  "tracks": {
+    "0": {
+      "file": "0.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "1": {
+      "file": "1.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "2": {
+      "file": "2.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "3": {
+      "file": "3.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "4": {
+      "file": "4.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "5": {
+      "file": "5.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "6": {
+      "file": "6.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "7": {
+      "file": "7.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "8": {
+      "file": "8.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "9": {
+      "file": "9.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "10": {
+      "file": "10.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "12": {
+      "file": "12.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "13": {
+      "file": "13.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "14": {
+      "file": "14.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "16": {
+      "file": "16.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "17": {
+      "file": "17.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "18": {
+      "file": "18.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "11": {
+      "file": "wind.ogg",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "15": {
+      "file": "15.ogg",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "19": {
+      "file": "19.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "20": {
+      "file": "20.mp3",
+      "volume_db": -15,
+      "pitch": 1,
+      "loop": true
+    },
+    "21": {
+      "file": "21.mp3",
+      "volume_db": -15,
+      "pitch": 0.9,
+      "loop": true
+    }
+  },
+  "effects": {
+    "chest": {
+      "file": "chest.ogg",
+      "volume_db": -13,
+      "pitch": 1,
+      "loop": false
+    },
+    "victory": {
+      "file": "victory.ogg",
+      "volume_db": -4,
+      "pitch": 1,
+      "loop": false
+    },
+    "heartbeat": {
+      "file": "heartbeat.wav",
+      "volume_db": 0,
+      "pitch": 1,
+      "loop": false
+    },
+    "hero_magic": {
+      "file": "hero.wav",
+      "volume_db": -12,
+      "pitch": 1,
+      "loop": false
+    },
+    "hero": {
+      "file": "hero.ogg",
+      "volume_db": -12,
+      "pitch": 1,
+      "loop": false
+    },
+    "switch": {
+      "file": "035-Switch04.ogg",
+      "volume_db": -12,
+      "pitch": 1,
+      "loop": false
+    },
+    "door": {
+      "file": "028-Door05.ogg",
+      "volume_db": -12,
+      "pitch": 1,
+      "loop": false
+    },
+    "chapter": {
+      "file": "chapter.mp3",
+      "volume_db": -12,
+      "pitch": 1,
+      "loop": false
+    },
+    "fade": {
+      "file": "fade.wav",
+      "volume_db": -12,
+      "pitch": 1,
+      "loop": false
+    },
+    "start": {
+      "file": "start.wav",
+      "volume_db": -12,
+      "pitch": 1,
+      "loop": false
+    },
+    "title_start": {
+      "file": "start.wav",
+      "volume_db": -8,
+      "pitch": 1,
+      "loop": false
+    },
+    "title_move": {
+      "file": "se1.ogg",
+      "volume_db": -8,
+      "pitch": 1,
+      "loop": false
+    },
+    "title_ok": {
+      "file": "se2.ogg",
+      "volume_db": -8,
+      "pitch": 1,
+      "loop": false
+    },
+    "title_error": {
+      "file": "se3.ogg",
+      "volume_db": -8,
+      "pitch": 1,
+      "loop": false
+    },
+    "cancel_se": {
+      "file": "cancel_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "escape_se": {
+      "file": "escape_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "shop_se": {
+      "file": "shop_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "decision_se": {
+      "file": "decision_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "item_recover": {
+      "file": "fx_物品_精力恢复术.wav",
+      "pitch": 1,
+      "volume_db": -2,
+      "loop": false
+    },
+    "item_restore": {
+      "file": "fx_物品_疲劳恢复术.wav",
+      "pitch": 1,
+      "volume_db": -2,
+      "loop": false
+    },
+    "level_up": {
+      "file": "level_up.wav",
+      "pitch": 1,
+      "volume_db": -3,
+      "loop": false
+    },
+    "mirror_cracks": {
+      "file": "mirror_cracks.wav",
+      "pitch": 1.0,
+      "volume_db": -4.0,
+      "loop": false
+    },
+    "mirror_break": {
+      "file": "mirror_burst.wav",
+      "pitch": 1.0,
+      "volume_db": -2.0,
+      "loop": false
+    },
+    "battle_start_se": {
+      "file": "battle_start_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "equip_se": {
+      "file": "equip_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "cursor_se": {
+      "file": "cursor_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "enemy_collapse_se": {
+      "file": "enemy_collapse_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "load_se": {
+      "file": "load_se.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "buzzer_se": {
+      "file": "buzzer_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "actor_collapse_se": {
+      "file": "actor_collapse_se.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "save_se": {
+      "file": "save_se.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "me_淡入": {
+      "file": "me_淡入.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_083-Monster05": {
+      "file": "se_083-Monster05.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_Decision2": {
+      "file": "se_Decision2.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_035-Switch04": {
+      "file": "se_035-Switch04.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_028-Door05": {
+      "file": "se_028-Door05.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_029-Door06": {
+      "file": "se_029-Door06.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_惨叫": {
+      "file": "se_惨叫.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "me_015-Mystery01": {
+      "file": "me_015-Mystery01.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "me_011-Item02": {
+      "file": "me_011-Item02.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "me_013-Gag02": {
+      "file": "me_013-Gag02.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_m魔法-爆气-重-004": {
+      "file": "se_m魔法-爆气-重-004.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_m魔法-冥-中-014": {
+      "file": "se_m魔法-冥-中-014.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_016-Jump02": {
+      "file": "se_016-Jump02.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_020-Teleport03": {
+      "file": "se_020-Teleport03.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_099-Attack11": {
+      "file": "se_099-Attack11.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "me_报告": {
+      "file": "me_报告.mp3",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_m魔法-爆气-重-005": {
+      "file": "se_m魔法-爆气-重-005.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_干扰音": {
+      "file": "se_干扰音.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "me_章节": {
+      "file": "me_章节.mp3",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_Windows 启动时奏乐": {
+      "file": "se_Windows 启动时奏乐.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_004-System04": {
+      "file": "se_004-System04.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "me_012-Gag01": {
+      "file": "me_012-Gag01.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_054-Cannon03": {
+      "file": "se_054-Cannon03.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "curtain_lift": {
+      "file": "curtain_lift.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "door_open": {
+      "file": "door_open.ogg",
+      "pitch": 1.0,
+      "volume_db": -6.94,
+      "loop": false
+    },
+    "rest_me": {
+      "file": "rest_me.wav",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "at_ready": {
+      "file": "at_ready.ogg",
+      "volume_db": -1.9382,
+      "pitch": 1,
+      "loop": false
+    },
+    "miss_swing": {
+      "file": "se_063-Swing02.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_015-Jump01": {
+      "file": "se_015-Jump01.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    },
+    "se_003-System03": {
+      "file": "se_003-System03.ogg",
+      "pitch": 1.0,
+      "volume_db": -5.0,
+      "loop": false
+    }
+  },
+  "title": 5,
+  "title_sounds": [
+    "title_start",
+    "title_move",
+    "title_ok",
+    "title_error"
+  ],
+  "intro": {
+    "前序独白": 7,
+    "蓬莱传说": 5,
+    "default": 6
+  },
+  "maps": {
+    "2": 1,
+    "3": 1,
+    "4": 1,
+    "5": 1,
+    "6": 1,
+    "7": 1,
+    "8": 1,
+    "9": 1,
+    "10": 1,
+    "11": 2,
+    "12": 2,
+    "13": 2,
+    "14": 2,
+    "15": 2,
+    "16": 2,
+    "17": 1,
+    "18": 1,
+    "19": 3,
+    "20": 3,
+    "21": 3,
+    "22": 3,
+    "23": 2,
+    "24": 3,
+    "25": 2,
+    "26": 2,
+    "27": 2,
+    "28": 3,
+    "29": 1,
+    "167": 2,
+    "168": 2,
+    "169": 2
+  },
+  "map_default": 1,
+  "opening_map": 0,
+  "forest_ambient": 8,
+  "stop_music_ambient": [
+    8,
+    16
+  ],
+  "battle": {
+    "default": 4,
+    "20": 18,
+    "27": 17,
+    "28": 19
+  },
+  "battle_gain": {
+    "1": 0.9
+  },
+  "battle_se_percent": 70,
+  "hero_cues": {
+    "魔法 (2)": "hero_magic",
+    "default": "hero"
+  },
+  "fade_db": -75
+}
