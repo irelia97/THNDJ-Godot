@@ -36,7 +36,7 @@ func run():
  var count=0
  for route in g.route:
   for entry in route[4]:
-   if entry[0]!="say":continue
+   if not entry[0] is String or entry[0]!="say":continue
    var text=entry[1][1]
    var info=g.hud.skin.layout(text,entry[1][2]!="",entry[1][0])
    var width=info[0]
@@ -65,6 +65,15 @@ func run():
  assert(skin.map_alpha(10,5800)==0 and skin.map_alpha(10,25000)==0)
  assert(skin.map_alpha(7,25001)==1 and skin.chapter_alpha("b",37000)==0)
  print("Map timing OK")
+ var previous_mode=g.mode
+ var heading=skin.chapter_label()
+ var expired=Time.get_ticks_msec()-12000
+ skin.chapter_alpha(heading,expired)
+ for mode in ["field","talk","field"]:
+  g.mode=mode
+  assert(skin.chapter()==0. and skin.chapter_start==expired)
+ g.mode=previous_mode
+ skin.chapter_start=-1
  print("Chapter timing OK")
  var pose=g.actor("c辉夜动作1.png",g.cell).get_child(1)
  for i in [0,1]:

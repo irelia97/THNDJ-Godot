@@ -55,7 +55,7 @@ func run():
    for bit in [1,2,4,8]:
     assert(not g.passages.allows(map,k,bit,g.combat.state,true,{},true))
    checked+=1
- assert(checked==46)
+ assert(checked==84,str(checked))
  print("Chest OK ",checked)
  g.town.place(3,64,22)
  assert(not g.media.visual.street.has("paths"))

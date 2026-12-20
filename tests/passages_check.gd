@@ -13,14 +13,21 @@ func run():
  g.muted=true
  g.town.init_state()
  var nav=g.passages
+ var first_maps=JSON.parse_string(FileAccess.get_file_as_string("res://assets/passages.json"))
+ var first_total=0
+ var first_pages=0
  var total=0
  var pages=0
  for id in nav.maps:
   var m=g.data.maps[id]
   var map=nav.maps[id]
   var w=int(m.w)
+  var before=pages
   for entries in map.cells.values():
    for event in entries:pages+=event.pages.size()
+  if first_maps.has(id):
+   first_total+=4*map.masks.size()
+   first_pages+=pages-before
   for k in map.masks.size():
    for row in 4:
     var dest=k+[w,-1,1,-w][row]
@@ -28,7 +35,8 @@ func run():
     var ok=valid and not (int(map.masks[k])&(1<<row)) and not (int(map.masks[dest])&(8>>row))
     assert(ok==(float(dest) in m.edges[k]),str([id,k,row]))
     total+=1
- assert(total==170540 and pages==1102)
+ assert(first_total==170540 and first_pages==1102)
+ assert(total==392728 and pages==2514)
  var s=g.combat.state
  var ev=find_event(nav.maps["11"],"011/28")
  s.variables["25"]=17
@@ -51,7 +59,15 @@ func run():
  g.actions.command(210,[])
  g.actions.tick(.4)
  assert(g.actions.blocked and g.player.position==g.at(411))
+ var audio="--test-sound" in OS.get_cmdline_user_args()
+ g.muted=not audio
+ var prior=g.effect_players.size()
  assert(nav.door(g,386) and door[1]=="004/4/2" and door[2].get_child(1).frame==8)
+ assert(g.notice!=g.texts.ui("door_open"))
+ assert(not nav.door(g,386,true))
+ if audio:
+  assert(g.effect_players.size()==prior+1 and g.effect_players.back().playing)
+ g.muted=true
  g.actions.tick(.2)
  assert(not g.actions.waiting() and g.player.position==g.at(386))
  g.actions.reset()

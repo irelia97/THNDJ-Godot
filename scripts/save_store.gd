@@ -188,7 +188,7 @@ func decode(g,obj):
    if not a[3] or fallback or rows[int(a[3])-1][0]!="fight" or rows[int(a[3])-1][3]!=a[12].troop:
     return fail("战斗事件已变化，已保留原档")
   else:
-   var found=false
+   var found=a[14][0]==g.events.RANDOM_FIGHT and int(a[12].troop) in g.events.DESERT_TROOPS.get(int(a[13]),[])
    for mob in g.events.db.mobs.get(str(int(a[13])),[]):
     if mob.key==a[14][0] and mob.fight[3]==a[12].troop:found=true
    if not found:return fail("地图敌人已变更，已保留原档")
@@ -198,7 +198,7 @@ func decode(g,obj):
   a[3]=0
   a[13]=null
  return a
-func write(g,path,a):
+func write(g,path,a,preview={}):
  error=""
  if FileAccess.file_exists(path):
   var raw=FileAccess.get_file_as_string(path)
@@ -214,7 +214,9 @@ func write(g,path,a):
  var tmp=path+".tmp"
  var f=FileAccess.open(tmp,FileAccess.WRITE)
  if not f:return false
- var text=JSON.stringify(encode(g,a))
+ var doc=encode(g,a)
+ if not preview.is_empty():doc.preview=preview
+ var text=JSON.stringify(doc)
  f.store_string(text)
  f.close()
  if FileAccess.get_file_as_string(tmp)!=text:return false

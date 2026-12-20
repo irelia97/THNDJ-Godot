@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>间章与第二章 · 地图与战斗</title>
+<style>
+*{box-sizing:border-box}body{background:#121c25;color:#f1eee4;margin:0;font:16px/1.6 system-ui,"Microsoft Yahei",sans-serif}main{width:min(1100px,94vw);margin:4vh auto}header,footer,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header,footer{justify-content:space-between}h1{font:600 clamp(22px,4vw,36px) serif;margin:0}p,footer{color:#bac9ce}nav{margin:18px 0}button{background:#21313d;border:1px solid #405364;color:inherit;border-radius:6px;padding:7px 13px;cursor:pointer;font:inherit}button:hover,button[aria-pressed=true]{color:#1a2633;background:#e4c695;border-color:#e4c695}figure{position:relative;margin:0;aspect-ratio:16/9;overflow:hidden;border-radius:8px;--split:42%}img,input{width:100%;height:100%;position:absolute;inset:0}#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}i{position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:white}i:before{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);color:#16222c;font:24px/38px system-ui;text-align:center;background:#fff;width:38px;border-radius:50%}input{opacity:0;cursor:ew-resize;margin:0}figure:focus-within{outline:2px solid #ecc98a}span{color:#e9c792}footer{margin-top:14px}small{background:#102131cd;color:white;padding:3px 10px;position:absolute;top:10px;left:10px;border-radius:5px}small+small{left:auto;right:10px}
+</style>
+<main><header><h1>间章与第二章 · 地图与战斗</h1><span id="count"></span></header>
+<nav id="places"></nav><figure><img id="after" alt="高清重绘与装饰"><img id="old" alt="原场景"><i></i><small>原场景</small><small>高清重绘与装饰</small><input type="range" aria-label="对比分界线" value="42"></figure>
+<footer><button id="prev">‹ 上一处</button><div id="desc"></div><button id="next">下一处 ›</button></footer>
+<p><a style="color:#e9c792" href="餐厅与北广场.html">餐厅与北广场底图、人物</a>　<a style="color:#e9c792" href="行走图预览.html">查看镇民与蛇蝎行走图</a>　拖动白线对比同机位截图。按住空格查看原场景，松开还原。探索截图隐藏操作界面，战斗截图保留界面。水面、树叶和风沙随时间变化。</p></main>
+<script>
+const rows=[['37-23','直江津镇','石街、商铺、汽车与镇民'],['37-7','北街','酒馆、井台与守卫'],['37-21','客栈','木构门廊、盆花与集市'],['37-36','南门','石墙、椰枣与沙路'],['fight-33','荒漠战斗','岩峰、沙丘与蛇蝎敌群'],['wind','阵风','同一场景平静时与风沙最强时'],['32-15','镜厅','紫晶石座、月灯与金边地纹'],['32-26','传送入口','镜台、烛盏与入口纹饰'],['30-14','部屋','花枝、茶点与织毯'],['30-26','走廊','书架与瓷瓶'],['29-63','溪桥','桥头石灯与岸边花丛'],['29-16','神殿','台阶两侧的苔石灯'],['29-38','井边','井沿花丛与路口石灯'],['36-39','荒漠起点','枯枝与龙舌兰'],['36-28','绿洲','沙丘碎岩与开花仙人掌'],['36-9','北侧岩壁','风沙与耐旱植物'],['36-13','西侧遗迹','陶罐和风蚀残柱'],['36-42','东侧遗迹','岩台上的断柱与花丛']]
+const $=s=>document.querySelector(s);let index=0
+function show(i){index=(i+rows.length)%rows.length;const [key,name,note]=rows[index];for(const [id,tag] of [['#after','detail'],['#old','base']])$(id).src='../../verification/reports/'+(key==='wind'&&tag==='base'?'detail-36-39':tag+'-'+key)+'.png';$('#count').textContent=(index+1)+' / '+rows.length;$('#desc').textContent=note;[...$('nav').children].forEach((b,n)=>b.setAttribute('aria-pressed',n===index))}
+rows.forEach((row,i)=>{const b=document.createElement('button');b.textContent=row[1];b.onclick=()=>show(i);$('nav').append(b)})
+const split=x=>$('figure').style.setProperty('--split',x+'%')
+$('input').oninput=e=>split(e.target.value);$('#prev').onclick=()=>show(index-1);$('#next').onclick=()=>show(index+1)
+onkeydown=e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();split(100)}};onkeyup=e=>{if(e.code==='Space')split($('input').value)};onblur=()=>split($('input').value);show(0)
+</script></html>

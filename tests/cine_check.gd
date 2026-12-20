@@ -41,6 +41,31 @@ func run():
  g.SAVE="user://hd_check_only.json"
  g.set_process(false)
  var c=g.cinema
+ setup(30,22)
+ g.muted=false
+ g.audio(9)
+ g.ambient(11)
+ # Stop at a choice immediately after the original cue, before map autoplay.
+ g.seq=g.seq.duplicate()
+ g.seq.resize(237)
+ for pos in [166,236]:
+  g.ix=pos
+  g.seq[pos]=["pick",["OK"],0,[]]
+  g.mode="talk"
+  g.key(KEY_X)
+  assert(g.mode=="pick" and g.fades.is_empty())
+  if pos==166:
+   assert(g.song==9 and g.music.playing and g.ambience==11 and g.bg.playing)
+  else:assert(g.song==-1 and not g.music.playing)
+ g.audio(9)
+ g.fade_audio(g.bg,5.)
+ g.effect("event_gain",1.,1.,true)
+ g.audio(5)
+ g.finish_story_audio()
+ assert(g.song==5 and g.music.playing and not g.music.stream_paused)
+ assert(g.ambience==-1 and not g.bg.playing and g.fades.is_empty())
+ g.muted=true
+ print("Story skip audio OK")
  setup(28,21)
  g.ix=75
  assert(c.begin(g))

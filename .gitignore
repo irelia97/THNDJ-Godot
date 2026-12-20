@@ -28,3 +28,13 @@ node_modules/
 !/verification/*.html
 !/verification/*.js
 !/verification/.gdignore
+!/verification/saves/
+/verification/saves/*
+!/verification/saves/v0-after.json
+!/verification/saves/v0-auto.json
+!/verification/saves/v0-end.json
+!/verification/saves/v0-field.json
+!/verification/saves/v0-late.json
+!/verification/saves/v0-pick.json
+!/verification/saves/v1-battle.json
+!/verification/saves/v2-interlude.json

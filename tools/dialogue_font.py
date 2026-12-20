@@ -9,7 +9,9 @@ version,size,count,slots=struct.unpack_from("<HHII",data)
 assert (version,size)==(257,96)
 table={c:o for c,o in struct.iter_unpack("<II",data[64:64+8*slots]) if c!=0xffffffff}
 assert len(table)==count
-chars=set(''.join(str(json.loads(p.read_bytes())) for p in (root/'assets').glob('*.json')))
+chars=set(''.join(str(json.loads(p.read_bytes())) for folder in ('assets','text/zh_CN') for p in (root/folder).glob('*.json')))
+# Some ambient scenes (e.g. the fruit stall) live directly in GDScript.
+chars.update(c for p in (root/'scripts').rglob('*.gd') for c in p.read_text('utf8') if '\u4e00'<=c<='\u9fff')
 assert all(ord(c) in table for c in chars)
 out=root/'dialogue_font'
 out.mkdir(exist_ok=True)

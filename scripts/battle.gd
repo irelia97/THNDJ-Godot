@@ -8,8 +8,11 @@ signal turn_ready(unit)
 signal hit_applied(unit,hp,tick)
 var action_frame=-1
 var tracks=[]
+var opponents=preload("res://scripts/dojo_opponents.gd").new()
+var drawings=preload("res://scripts/action_frames.gd").new()
 var motion=preload("res://scripts/spell_motion.gd").new()
 var lights=preload("res://scripts/spell_light.gd").new()
+var idle=preload("res://scripts/trio_guard.gd").new()
 var poses=preload("res://scripts/battle_poses.gd").new()
 var stationary=[]
 var curves={}
@@ -19,7 +22,64 @@ var state={}
 var ring=preload("res://scripts/battle_ring.gd").new()
 var anim=0
 var elapsed=0.
+# Skill intervals are ordered by sequence(). Each action owns exactly one title,
+# including multi-target casts, original MOD tracks and enemy skills.
+const SKILL_DURATION=1.5
+const SCORE=preload("res://scripts/score.gd")
+func wall_ticks(track,t):
+ if track.has("clock"):return SCORE.at(track.clock,t)
+ return t*minf(SKILL_DURATION,400./maxf(1.,track.title[1]-track.title[0]))
+
+func presentation_delta(dt):
+ var now=elapsed*40.
+ var budget=dt*40.
+ var extra=0.
+ for track in tracks:
+  if not track.has("title"):continue
+  var span=track.title
+  var start=maxf(now,span[0])
+  if start>=span[1]:continue
+  if start-now>=budget:break
+  budget-=start-now
+  var offset=wall_ticks(track,start-span[0])
+  var limit=wall_ticks(track,span[1]-span[0])
+  var spent=minf(budget,limit-offset)
+  var to=span[1] if spent>=limit-offset else span[0]+(SCORE.invert(track.clock,offset+spent) if track.has("clock") else (offset+spent)*(span[1]-span[0])/limit)
+  extra+=spent-(to-start)
+  now=to
+  budget-=spent
+  if budget<=0.:break
+ return dt-extra/40.
+
+func advance_presentation(dt):
+ var step=presentation_delta(dt)
+ ring.tick(dt,step)
+ elapsed+=step
 var events=[]
+# Rules resolve the queue immediately. UI reads the state before the next
+# scheduled change, indexed by the same signed slots as damage numbers.
+var pending_views={}
+var pending_turns=[]
+var revival_hits={}
+func view_of(unit):
+ var view=unit.duplicate()
+ view.effects=unit.effects.duplicate()
+ return view
+
+func stage_view(unit,at,before):
+ var slot=(state.team if unit.actor else state.foes).find_custom(func(u):return is_same(u,unit))
+ if slot<0:return
+ var key=-1-slot if unit.actor else slot
+ if not pending_views.has(key):pending_views[key]=[]
+ pending_views[key].append([at,before,unit])
+
+func shown_unit(i):
+ var unit=state.foes[i] if i>=0 else state.team[-1-i]
+ if pending_views.has(i):
+  for row in pending_views[i]:
+   if elapsed<row[0] and is_same(row[2],unit):return row[1]
+ return unit
+
 var sheet=0
 var g
 var book_page=-1
@@ -58,7 +118,12 @@ func book_input(step,ok):
  if not f.prompt.options.size():state.book_seen=1
  g.vm.answer(f,book_choice)
  book_tick(0.)
+var riposte_fx=[]
 func reset():
+ clear_requested=false
+ if g!=null:g.hud.clear_achievements()
+ riposte_fx.clear()
+ remedy_cue=""
  collapse_queue.clear()
  book_page=-1
  state={"loot":{},"opened":{},"gold":0,"xp":0,"bag":[0,0],"gear":[0,0,0],"owned":[false,false,false],"team":[],"foes":[],"target":0,"who":0,"before":[],"cleared":{}}
@@ -97,6 +162,11 @@ func restore_data():
   if not u.has("limits"):u.limits=[u.maxhp,u.maxsp]
  for actor in state.team:
   actor.element_ranks=db.heroes[str(int(actor.id))].element_ranks
+  if not actor.has("gear_events"):
+   actor.gear_events=[]
+   for name in actor.get("clothes","").split("  ",false):
+    var armor_id=int(g.kit.product(name).id)
+    if preload("res://scripts/gear_events.gd").PERIODIC.has(armor_id):actor.gear_events.append(armor_id)
   if not actor.has("jumps"):
    var cfg=db.heroes[str(int(actor.id))]
    for w in cfg.weapons:
@@ -126,20 +196,25 @@ func set_level(id,lv):
  if not state.has("actor_xp"):state.actor_xp={}
  state.actor_xp[str(int(id))]=curve(id)[clampi(lv,1,99)]
 func members():
+ if state.has("ch2_party"):return state.ch2_party.map(func(id):return int(id))
  # Side dialogue indices are unrelated to recruitment. Keep the caller's roster.
  var main_stage=int(state.side_return[0]) if state.has("side_return") else g.stage
  if main_stage<2:return [1,2]
  # 22 is an optional visit before 016/1/3. Stage 30 removes Youmu via command 129.
  var recruited=(main_stage>=13 and main_stage<=21) or (main_stage>=23 and main_stage<=30)
  return [3,4,5] if recruited and not state.get("youmu_left",false) else [3,4]
-func stats(i,overrides=null,weapon_index=-1):
+# -1 is an empty equipment slot. Null means preview the current loadout.
+const UNARMED={"id":0,"name":"","atk":0,"pdef":0,"mdef":0,"str_plus":0,"dex_plus":0,"agi_plus":0,"int_plus":0,
+ "jumps":0,"hits":[[3,10]],"mult":1.0,"element_set":[],"plus_state_set":[],"minus_state_set":[]}
+func stats(i,overrides=null,weapon_index=null):
  var id=members()[i]
  var a=db.heroes[str(id)]
  var lv=level(i)
  var value=a.base.duplicate()
  var extra=state.get("bonus",{}).get(str(members()[i]),[0,0,0,0,0,0])
  for k in 6:value[k]+=a.grow[k]*lv+extra[k]
- var weapon=a.weapons[weapon_index if weapon_index>=0 else (int(state.gear[i]) if g.stage>=2 else 0)]
+ var selected=int(state.gear[i]) if weapon_index==null else int(weapon_index)
+ var weapon=UNARMED if selected<0 else a.weapons[selected]
  var defense=0
  var magic=0
  var armor=a.armor.duplicate()
@@ -161,10 +236,13 @@ func stats(i,overrides=null,weapon_index=-1):
    var piece=r.gear.duplicate()
    piece.name=name
    armor[n]=piece
+ var gear_events=[]
  for gear in armor+[weapon]:
   if gear==null:continue
   if gear!=weapon:
    names.append(gear.name)
+   var armor_id=int(g.kit.product(gear.name).id)
+   if preload("res://scripts/gear_events.gd").PERIODIC.has(armor_id):gear_events.append(armor_id)
    guards.append(gear.guard_element_set)
    protected_states.append_array(gear.guard_state_set)
    eva+=gear.eva
@@ -185,7 +263,7 @@ func stats(i,overrides=null,weapon_index=-1):
  for j in range(2,6):value[j]=clampi(value[j],1,99999)
  defense+=F.div_floor(value[2],10)
  magic+=roundi(value[5]/5.5)
- return {"position":a.position,"jumps":weapon.jumps,"hits":weapon.hits,"plus_state_set":weapon.plus_state_set,"minus_state_set":weapon.minus_state_set,"protected_states":protected_states,"actor":true,"id":id,"level":lv,"weapon_id":weapon.id,"talents":state.get("talents",{}).get(str(id),{}),"can_use_talent":F.has_id(db.talent_users,id) and state.get("flags",{}).get("217",0)==0,"is_talent_actor":F.has_id(db.talent_actors,id),"eva":eva,"armor_guards":guards,"element_ranks":a.element_ranks,"element_set":weapon.element_set,"pdef":defense,"mdef":magic,"ranks":a.ranks,"name":a.name,"clothes":"  ".join(names),"maxhp":value[0],"maxsp":value[1],"str":value[2],"agi":value[4],"int":value[5],"atk":weapon.atk,"armor":defense,"weapon":weapon.name,"skills":skills,"hp":value[0],"sp":value[1],"mult":weapon.mult,"dex":value[3],"at":0.,"guard":false}
+ return {"gear_events":gear_events,"position":a.position,"jumps":weapon.jumps,"hits":weapon.hits,"plus_state_set":weapon.plus_state_set,"minus_state_set":weapon.minus_state_set,"protected_states":protected_states,"actor":true,"id":id,"level":lv,"weapon_id":weapon.id,"talents":state.get("talents",{}).get(str(id),{}),"can_use_talent":F.has_id(db.talent_users,id) and state.get("flags",{}).get("217",0)==0,"is_talent_actor":F.has_id(db.talent_actors,id),"eva":eva,"armor_guards":guards,"element_ranks":a.element_ranks,"element_set":weapon.element_set,"pdef":defense,"mdef":magic,"ranks":a.ranks,"name":a.name,"clothes":"  ".join(names),"maxhp":value[0],"maxsp":value[1],"str":value[2],"agi":value[4],"int":value[5],"atk":weapon.atk,"armor":defense,"weapon":weapon.name,"skills":skills,"hp":value[0],"sp":value[1],"mult":weapon.mult,"dex":value[3],"at":0.,"guard":false}
 # Normal-mode retry only. Keep the original encounter, rewards and first attempt.
 const RETRY_HP=75
 const RETRY_SP=60
@@ -194,21 +272,61 @@ func retry_reduction():
 func retry_support(troop):
  return troop not in [1,2,16,27,28] and state.get("flags",{}).get("711",0)==0
 
+var clear_requested=false
+
+func try_clear():
+ if not clear_requested or g.mode!="battle" or g.events.scene!="" or g.mirror.visible:return
+ clear_requested=false
+ if state.get("abort_page",false) or alive(state.foes).is_empty():return
+ # F1 ends this encounter only. Retire any in-flight presentation before
+ # publishing one simultaneous damage frame and the regular victory page.
+ g.stop_repeat()
+ escaping=false
+ state.forced.clear()
+ state.erase("resume_tutorial")
+ ring.reset(g)
+ tracks.clear()
+ stationary.clear()
+ damage_totals.clear()
+ restart_numbers()
+ hide_fx()
+ for i in state.foes.size():
+  var foe=state.foes[i]
+  if foe.hp<=0:continue
+  var hp=foe.hp
+  foe.hp=0
+  foe.erase("revive")
+  knocked_out(foe)
+  foe.erase("revive")
+  foe.effects["1"]=db.states["1"].hold_turn
+  events.append([i,0.,hp,0,hp])
+ victory()
+ result_start=maxf(result_start,.52)
+ g.test_hint_until=Time.get_ticks_msec()+1200
+ g.events.after()
+
 func start():
+ clear_requested=false
+ g.test_hint_until=0
  if not g.hd.is_empty() and DisplayServer.get_name()!="headless":lights.phoenix.prepare(self)
  escaping=false
  retry_choice=0
  retire_at.clear()
  damage_totals.clear()
  party_hits.clear()
+ remedy_cue=""
  collapse_queue.clear()
  result_start=0.
  victory_pending=false
  ring.reset(g)
  state.erase("result_sheet")
  elapsed=0
+ riposte_fx.clear()
  g.town.init_state()
  events=[]
+ pending_views.clear()
+ pending_turns.clear()
+ revival_hits.clear()
  tracks.clear()
  stationary.clear()
  anim=0
@@ -229,6 +347,14 @@ func start():
  state.page_reward=""
  state.erase("resume_tutorial")
  state.troop=int(g.item[3])
+ # T51 inverts S711 on entry, then the map inverts it back after battle.
+ # Restart from the original switch so a retry cannot change the route.
+ if state.troop==51:
+  if g.mode=="lost" and state.has("before_ghost_711"):
+   state.flags["711"]=state.before_ghost_711
+  else:state.before_ghost_711=int(state.flags.get("711",0))
+ else:state.erase("before_ghost_711")
+ for foe in state.foes:g.difficulty.prepare(self,foe)
  if g.mode=="lost" and retry_support(state.troop):
   var percent=100-retry_reduction()
   state.retry_count=int(state.get("retry_count",0))+1
@@ -436,9 +562,23 @@ func schedule():
   if state.foes[state.target].hp<=0:target(1)
 func round_size():
  return alive(state.team+state.foes).filter(func(u):return not u.effects.keys().any(func(k):return db.states[k].restriction==4)).size()
+func displayed_turn():
+ for row in pending_turns:
+  if elapsed<row[0]:return row
+ return [elapsed,state.round_no,maxi(0,round_size()-state.moves)]
+
 func count_turn(unit):
+ var end=next_tick()/40.
+ if end>elapsed:
+  var previous_size=0
+  for side in [state.team,state.foes]:
+   for i in side.size():
+    var slot=-1-i if side[i].actor else i
+    var u=shown_unit(slot)
+    if shown_hp(slot)>0 and not u.effects.keys().any(func(k):return db.states[k].restriction==4):previous_size+=1
+  pending_turns.append([end,state.round_no,maxi(0,previous_size-state.moves)])
  # RGSS runs the enemy HP page before the turn page can abort the battle.
- if state.get("troop",0)==27 and not state.get("abort_page",false) and alive(state.foes).is_empty():
+ if state.get("troop",0) in [27,51] and not state.get("abort_page",false) and alive(state.foes).is_empty():
   troop_pages(int(state.round_no),true)
  if unit.hp>0 and ai.restriction(unit)<4:state.moves+=1
  var n=round_size()
@@ -476,6 +616,9 @@ func troop_pages(turn,defeat_page=false):
    var i=state.team.find_custom(func(u):return u.id==c.actor_id)
    if i<0 or state.team[i].hp*100.0/state.team[i].maxhp>c.actor_hp:continue
   if row.span<=1:state.page_marks[path]=mark
+  if key in ["49","51"]:
+   g.second.battle_page(int(key),index)
+   continue
   if key=="28":
    if index==1 and not alive(state.foes).is_empty():
     state.resume_tutorial=true
@@ -514,11 +657,20 @@ func counter(a,e,damage,roll,selected=""):
     e.erase(field)
   e.at+=state.maxat
   if skill!=null:e.sp=maxi(0,e.sp-cost(skill,e))
-  var amount=sequence(e,[a],skill,false,{"damage":damage,"mult":mult})[0]
+  # Play the weapon tracks after the incoming attack, with normal hit events.
+  var first=events.size()
+  var amount=sequence(e,[a],skill,e.actor,{"damage":damage,"mult":mult})[0]
+  if key=="169" and e.actor and int(e.id)==5 and not g.hd.is_empty() and events.size()>first:
+   var contact=events[first]
+   for i in range(first,events.size()):
+    if not events[i][2] is String and events[i][2]>0:
+     contact=events[i]
+     break
+   riposte_fx.append([unit_anchor(e),body_foot(a)-Vector2(0,body_height(a)*.48),contact[1],amount>0])
   consume(e)
   if e.hp>0:e.merge(saved,true)
   count_turn(e)
-  if amount:state.last_enemy=g.texts.message("log/counter",{"actor":g.texts.unit(e),"amount":amount})
+  if amount:state.last_enemy=g.texts.message("log/counter",{"actor":g.texts.unit(e),"amount":int(amount)})
   return amount
  return 0
 # 194:408-445. Use formation slots so equal enemy records stay distinct on save.
@@ -546,7 +698,8 @@ func battle_command(code,p,f):
  if code==126:
   if p[0]!=372 or p[1]!=0 or p[2]!=0:return false
   var label=db.bonus[str(int(state.troop))][0]
-  gain(label,int(p[3]),372)
+  var received=gain(label,int(p[3]),372)
+  if g!=null:g.event_sound(126,received)
   state.page_reward=g.texts.message("log/bonus",{"item":g.texts.item(label),"count":int(p[3])})
   return true
  if code==339:
@@ -612,7 +765,7 @@ func step_forced():
   if req.get("script",false):unit.at+=state.maxat
   else:unit.at=state.maxat
   unit.sp=maxi(0,unit.sp-cost(skill,unit))
-  sequence(unit,[target],skill)
+  sequence(unit,alive(state.foes) if not unit.actor and skill.scope==4 else [target],skill)
   consume(unit)
   finish_unit(unit)
   count_turn(unit)
@@ -659,7 +812,7 @@ func skill_targets(a,s,e):
 func blocked(a,s):
  for key in s.get("blocked_by",[]):
   if a.effects.has(key):return "unavailable"
- if s.has("medium") and state.loot.get(s.medium[0],0)<s.medium[1]:return "missing"
+ if s.has("medium") and g.kit.count(s.medium[0])<s.medium[1]:return "missing"
  return ""
 func target(dir):
  for j in state.foes.size():
@@ -701,20 +854,23 @@ func release_pair():
  anim=int(spell.animation2_id)
  var total=0
  for value in sequence(lead,alive(state.foes),spell,true):total+=value
- g.logtext=g.texts.message("log/damage",{"actor":g.texts.skill(spell.id,spell.name),"amount":total,"hits":g.texts.message("log/hits",{"count":spell.hits.size()})})
+ g.logtext=g.texts.message("log/damage",{"actor":g.texts.skill(spell.id,spell.name),"amount":int(total),"hits":g.texts.message("log/hits",{"count":spell.hits.size()})})
  consume(other)
  finish_unit(other)
  complete_action(lead,true)
+
+func knows_spark(a):
+ return int(a.id) in [1,3] and a.level>=2
 
 func actions():
  var a=state.team[state.who]
  var names=[g.texts.text("log/attack")]
  for n in a.skills:
   var s=db.skills[str(int(n))]
-  names.append(g.texts.skill(n,s.name)+"  "+str(cost(s,a)))
+  names.append(g.texts.skill(n,s.name)+"  "+str(int(cost(s,a))))
  names.append(g.texts.text("log/defend"))
  for i in 2:names.append(g.texts.item(db.items[i].name)+" ×"+str(int(state.bag[i])))
- if state.who==0 and level()>=2:names.append(g.texts.text("log/spark")+" 100")
+ if knows_spark(a):names.append(g.texts.text("log/spark")+" 100")
  return names
 func act(releasing=false):
  if not releasing:
@@ -726,7 +882,8 @@ func act(releasing=false):
  var s=null
  var id=g.sel
  var e=state.foes[state.target]
- if id==a.skills.size()+4 and state.who==0 and level()>=2:
+ if id==a.skills.size()+4:
+  if not knows_spark(a):return
   if a.sp<db.spark.cost:
    ring.low_sp()
    g.logtext=g.texts.text("log/low_sp")
@@ -740,6 +897,7 @@ func act(releasing=false):
    return
   a.sp-=db.spark.cost
   state.loot["小火苗"]=state.loot.get("小火苗",0)+n
+  g.effect("craft_se")
   g.logtext=g.texts.message("log/spark_made",{"count":int(n)})
   complete_action(a)
   return
@@ -779,7 +937,9 @@ func act(releasing=false):
     g.logtext=g.texts.message("log/cast",{"actor":g.texts.unit(a),"skill":g.texts.skill(s.id,s.name)})
     schedule()
     return
-   if s.has("medium"):gain(s.medium[0],-int(s.medium[1]))
+   if s.has("medium"):gain(s.medium[0],-int(s.medium[1]),int(s.get("medium_id",0)))
+   var cast_at=maxi(next_tick(),ring.arrival_tick())/40.
+   if cast_at>elapsed:stage_view(a,cast_at,view_of(a))
    a.sp-=cost(s,a)
    anim=int(s.animation2_id)
   else:
@@ -789,21 +949,48 @@ func act(releasing=false):
   var totals=sequence(a,targets,s,true)
   for value in totals:total+=value
 
-  g.logtext=g.texts.message("log/damage",{"actor":g.texts.unit(a),"amount":total,"hits":g.texts.message("log/hits",{"count":s.hits.size()}) if s!=null else ""})
+  g.logtext=g.texts.message("log/damage",{"actor":g.texts.unit(a),"amount":int(total),"hits":g.texts.message("log/hits",{"count":s.hits.size()}) if s!=null else ""})
   g.flash=.36
  complete_action(a,releasing)
 # 125:36-135, 222-271. Resolve pending revival after all hit segments.
 # Damage is resolved ahead of playback. Gate collapse cues on displayed health.
 var collapse_queue=[]
 var retire_at={}
+# Enemy IDs, independent of troop composition and shared monster textures.
+const BOSSES=[1,2,9,12,13,14,16,21,22,23,80,174]
+func is_boss(a):
+ return not a.actor and int(a.id) in BOSSES
+
+func foe_cast(slot):
+ if ring.steps.is_empty():return int(shown_unit(slot).get("casting",{}).get("skill_id",0))
+ var row=ring.steps[0][1][state.team.size()+slot]
+ return row[6] if row[1] and row[2] else 0
+
+# MOD 099 reduces opacity by six per tick. Start at displayed lethal damage.
+const FADE_TICKS=43
+func foe_alpha(slot):
+ if shown_hp(slot)>0 or is_boss(state.foes[slot]):return 1.
+ return clampf((256.-(FADE_TICKS+(elapsed-retire_at.get(slot,-2.))*40.)*6.)/255.,0.,1.)
+
 func foe_visible(slot):
- return shown_hp(slot)>0 or elapsed<retire_at.get(slot,0.)
+ return foe_alpha(slot)>0.
 func sync_collapses():
+ var cues=[]
  for i in range(collapse_queue.size()-1,-1,-1):
   var slot=collapse_queue[i]
   if shown_hp(slot)>0:continue
   collapse_queue.remove_at(i)
-  g.effect("actor_collapse_se" if slot<0 else "enemy_collapse_se")
+  var cue="actor_collapse_se" if slot<0 else "enemy_collapse_se"
+  if cue not in cues:cues.append(cue)
+ # update_fx runs before HUD drawing. Submit the lethal frame before starting audio.
+ # Stacked deaths share one sound per type instead of summing identical waveforms.
+ if cues.is_empty() or g.muted:return
+ if DisplayServer.get_name()=="headless":play_collapses(cues)
+ else:RenderingServer.frame_post_draw.connect(play_collapses.bind(cues),CONNECT_ONE_SHOT)
+
+func play_collapses(cues):
+ if not is_instance_valid(g) or g.mode not in ["battle","win","lost"]:return
+ for cue in cues:g.effect(cue)
 
 func knocked_out(u):
  if u.hp<=0:u.combo=0
@@ -820,9 +1007,17 @@ func knocked_out(u):
  else:u.effects["1"]=db.states["1"].hold_turn
  ai.remove_related(u,1)
  if u.actor and not u.has("revive") and u.effects.has("309"):
+  # Retaliation inherits the contact time of the hit that downed its owner.
+  var views=pending_views.get(-1-index,[])
+  var impact=views.back()[0] if not views.is_empty() else elapsed
   for foe in alive(state.foes):
+   var before=view_of(foe)
    var ratio=clampf(.05*F.div_floor(u.maxsp,10000),.05,.8)
    foe.hp=maxi(0,roundi(foe.hp-foe.maxhp*ratio))
+   if foe.hp<before.hp and impact>=elapsed:
+    var target=state.foes.find_custom(func(obj):return is_same(obj,foe))
+    stage_view(foe,impact,before)
+    events.append([target,impact,before.hp-foe.hp,foe.hp,before.hp])
    knocked_out(foe)
  ai.recalc(u)
 func resolve_revivals():
@@ -833,20 +1028,33 @@ func resolve_revivals():
   u.effects.erase("1")
   u.erase("revive")
   ai.recalc(u)
+  var index=(state.team if u.actor else state.foes).find_custom(func(v):return is_same(v,u))
+  if index<0:continue
+  var slot=-1-index if u.actor else index
+  collapse_queue.erase(slot)
+  retire_at.erase(slot)
+  for j in range(events.size()-1,-1,-1):
+   if events[j][0]!=slot:continue
+   if events[j][3]<=0:revival_hits[j]=u.hp
+   break
 func finish_unit(u):
  # 131:182-201. Burning repeats the damage of the inflicting action.
  if u.hp>0 and u.effects.has("22") and u.has("curse_damage"):
   var old=u.hp
+  var before_burn=view_of(u)
   u.hp=maxi(0,u.hp-u.curse_damage)
   var timing=u.get("action_end",[next_tick(),0])
   var at=timing[0]+timing[1]
   var slot=(state.team if u.actor else state.foes).find_custom(func(x):return is_same(x,u))
   if slot>=0:
+   stage_view(u,at/40.,before_burn)
    events.append([-1-slot if u.actor else slot,at/40.,old-u.hp,u.hp,old])
+   schedule_fades(events.size()-1)
    queue_track(int(db.burn_fx),at,unit_anchor(u),true,false,u)
   if old!=u.hp:hit_applied.emit(u,u.hp,timing[1])
  u.erase("action_end")
  ai.finish(u)
+ preload("res://scripts/gear_events.gd").after_action(self,u)
  knocked_out(u)
  resolve_revivals()
 func register_counter(pending,a,u,damage):
@@ -872,6 +1080,10 @@ func settle(a,e,value,limit,skill=null):
    adjusted*=1.+.05*(a.talents.get("葬魂乱舞",0)+a.talents.get("天穹禁法",0))
   adjusted=roundi(adjusted)
  adjusted=F.polarity(a,e,adjusted)
+ if not a.actor and e.actor and adjusted>0:
+  adjusted=g.difficulty.incoming(state,adjusted)
+ # T211's sole member is marked immortal and has only 1 HP.
+ if not e.actor and e.id==176 and state.troop==211:limit=1
  var dealt=F.apply_damage(e,adjusted,limit)
  if e.hp>0 and dealt>0 and e.effects.has("217"):
   var pool=100*e.effects["217"]
@@ -893,10 +1105,21 @@ func record_spell(a,skill,sample):
 
 func sequence(a,targets,skill,display=false,riposte=null):
  var first_number=events.size()
+ if skill!=null and int(skill.id)==72 and a.actor and not g.hd.is_empty() and skill.hits.size()==9:
+  # Two rolls share the same source frame. Give each its own presentation cue.
+  skill=skill.duplicate(true)
+  var begin=int(skill.hits[0][0])
+  var span=int(skill.hits[-1][0])-begin
+  for i in 9:skill.hits[i][0]=begin+roundi(span*i/8.)
+ if skill!=null and int(skill.id)==8 and a.actor and int(a.id) in [1,3] and not g.hd.is_empty():
+  # Spread the six existing rolls over the burning vortex without editing the DB.
+  skill=skill.duplicate(true)
+  for i in skill.hits.size():skill.hits[i][0]=8+i*6
  if skill!=null and skill.has("correction") and targets.size()==1:
   targets=[ai.corrected_target(state.foes if a.actor else state.team,skill,targets[0])]
  targets=F.reflected_targets(a,targets,skill,db)
  var source=a if skill==null else skill
+ var initial_views=targets.map(view_of)
  # prepare_states may apply non-resistible states during the initial roll.
  var newly_lit=[]
  var action_start=tracks.size()
@@ -962,8 +1185,10 @@ func sequence(a,targets,skill,display=false,riposte=null):
   var effect_id=int(visual.animation2_id)
   if db.fx.has(str(source_id)):
    lead=maxi(0,2*db.fx[str(source_id)][1].size()-10)+int(visual.get("cast",0)==0)
+  if skill!=null and int(skill.id)==317 and not a.actor and not g.hd.is_empty():
+   lead+=32 # Hold the invocation 0.8 s longer, including the effect and resolution.
   if skill!=null and int(skill.id)==1 and a.actor and int(a.id) in [1,3] and not g.hd.is_empty():
-   lead+=56 # Phoenix orbit and ascent, before all impact tracks and damage events.
+   lead+=lights.phoenix.EXTRA_FLIGHT
   start_tick=maxi(next_tick(),ring.arrival_tick())
   var first_track=tracks.size()
   if lead>0:queue_track(source_id,start_tick,unit_fx_anchor(source_id,a),true,true,a)
@@ -985,6 +1210,7 @@ func sequence(a,targets,skill,display=false,riposte=null):
     var zoom=party_rect(slot).size.y/(g.party[slot].get_child(1).texture.get_height()/4.)
     for i in range(first_track,tracks.size()):
      var track=tracks[i]
+     if not g.hd.is_empty():chapter_art.bind(track,int(a.id),slot,db.fx[track.id][0])
      var limit=ACTOR_CELLS.get(db.fx[track.id][0],0)
      if limit and trial_region(a).has_area():
       track.performer=slot
@@ -992,6 +1218,10 @@ func sequence(a,targets,skill,display=false,riposte=null):
       if skill!=null and int(skill.id)==2 and int(a.id) in [1,3] and track.id in ["1","2"]:
        # Preserve every MOD cell, including overlapping silhouettes and blank frames.
        track.original_combo=true
+       track.combo_target_x=body_foot(targets[0]).x
+       if track.id=="2" and int(a.id)==3:
+        track.finish_at=track.end_tick-10
+        track.end_tick+=12
        track.combo_start=start_tick
        track.actor_zoom=party_rect(slot).size.y/46.
        if track.id=="2":track.pos.y-=14.*track.actor_zoom
@@ -1045,12 +1275,16 @@ func sequence(a,targets,skill,display=false,riposte=null):
   if old<=0 and (skill==null or int(skill.scope) not in [5,6]):continue
   var tick=lead+2*int(source.hits[-1][0] if soul_cut else entry[1])+(phase+lead)%2
   var group=[]
+  var spacing=4*(int(entry[1])-int(source.hits[0][0])) if punches else 0
+  var contact_time=(start_tick+tick+spacing)/40.
+  if display or (not a.actor and visual!=null and visual.has("animation2_id")):
+   stage_view(e,contact_time,initial_views[j] if initial_views[j]!=null else view_of(e))
+   initial_views[j]=null
   if entry[2]==null:
    var slot=(state.team if e.actor else state.foes).find_custom(func(u):return is_same(u,e))
    if slot>=0 and (not soul_cut or (entry[1]==source.hits[-1][0] and not queue.any(func(q):return q[0]==j and q[2]!=null))):
-    var gap=4*(int(entry[1])-int(source.hits[0][0])) if punches else 0
-    var when=(start_tick+tick+gap)/40.
-    events.append([-1-slot if e.actor else slot,when,"MISS",old,old,0,false])
+    var when=contact_time
+    events.append([-1-slot if e.actor else slot,when,"MISS",old,old,0,skill!=null and int(skill.id)==42])
    continue
   if entry[3] and e.effects.has("19"):
    group=state.team.filter(func(u):return u.hp>0 and u.effects.has("19") and not is_same(u,e))
@@ -1087,18 +1321,20 @@ func sequence(a,targets,skill,display=false,riposte=null):
   knocked_out(e)
   if allow_counter:register_counter(pending,a,e,part)
   for i in group.size()-1:
+   stage_view(group[i],contact_time,view_of(group[i]))
    var shared=settle(a,group[i],shares[i],0,skill)
    if allow_counter:register_counter(pending,a,group[i],shared)
   if display or (not a.actor and visual!=null and visual.has("animation2_id")):
    var target_id=state.foes.find_custom(func(obj):return is_same(obj,e))
    if e.actor:target_id=-1-state.team.find_custom(func(obj):return is_same(obj,e))
-   var spacing=4*(int(entry[1])-int(source.hits[0][0])) if punches else 0
    if soul_cut and events.size()>first_number and events[-1][0]==target_id and not events[-1][2] is String:
     events[-1][2]+=part
     events[-1][3]=e.hp
-   else:events.append([target_id,(start_tick+tick+spacing)/40.,part,e.hp,old,strike])
+   else:events.append([target_id,contact_time,part,e.hp,old,strike])
+ schedule_fades(first_number)
  if visual!=null and visual.has("animation2_id") and (skill==null or int(skill.get("scope",0)) in [1,2] or targets.any(func(u):return u.actor!=a.actor)):
   schedule_total(first_number,a.actor,start_tick/40.)
+ if not g.hd.is_empty():hit_audio.bind(self,action_start,first_number,skill,a)
  if F.has_id(source.plus_state_set,22):
   # Defer only the new looping flame. Keep mechanics and hit timing intact.
   # The marker belongs to this action, not subsequent counters or turns.
@@ -1154,16 +1390,19 @@ func sync_victory():
  g.play_victory()
  if state.get("result_sheet",{}).get("rows",[]).any(func(row):return row[3]>row[1]):
   g.effect("level_up")
+ if state.get("result_sheet",{}).get("learned",false):g.effect("learn_se")
 var spoils=[]
 var progress_rows=[]
 func victory():
   var drops={}
+  var learned=false
   var base_exp=0
   spoils.clear()
   progress_rows.clear()
   if state.get("abort_page",false):return
   g.mode="win"
   victory_before_cleanup.emit()
+  var before_cleanup=state.team.map(view_of)
   g.kit.check_boss_titles()
   g.kit.record_victory()
   var xp=0
@@ -1210,6 +1449,7 @@ func victory():
    for i in state.team.size():
     var actor=state.team[i]
     var updated=stats(i)
+    if updated.level>actor.level and updated.skills.any(func(skill):return skill not in actor.skills):learned=true
     progress_rows[i].append(updated.level)
     if actor.effects.has("324"):state.flags["720"]=1
     for key in actor.effects.keys():
@@ -1231,23 +1471,44 @@ func victory():
    gold=state.gold-before_gold
   result_start=maxf(next_tick()/40.,elapsed+ring.arrival_tick()/40.)
   for hit in events:result_start=maxf(result_start,hit[1])
-  state.result_sheet={"rows":progress_rows.duplicate(true),"xp":base_exp,"gold":gold,"drops":drops,"bonus":bonus}
+  for i in state.team.size():stage_view(state.team[i],result_start,before_cleanup[i])
+  state.result_sheet={"learned":learned,"rows":progress_rows.duplicate(true),"xp":base_exp,"gold":gold,"drops":drops,"bonus":bonus}
   g.logtext=g.texts.message("log/reward",{"xp":int(xp),"gold":int(gold),"level":level(),"bonus":bonus})
   return
 func manage(k):
  if k in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
   sheet=posmod(sheet+(1 if k in [KEY_DOWN,KEY_S] else -1),members().size())
+func background_data(name):
+ if g.map_id==28 and state.get("troop",0)==27:return ring.cfg.backgrounds.burning_dojo
+ return ring.cfg.backgrounds.get("spirit_dojo" if g.map_id in [25,26,27] else name)
+
 func stage_layout():
  if not (g.item is Array) or g.item.size()<5 or g.hd.is_empty():return null
- var bg=ring.cfg.backgrounds.get(g.item[4])
+ var bg=background_data(g.item[4])
  return ring.cfg.stages.get(bg.stage) if bg!=null else null
 
 # Each column shares a scale and a baseline across the five drawn poses.
 var combo=preload("res://scripts/mokou_combo.gd").new()
 var fallen_sheet
+func fallen_boss(h,a,p,height):
+ var id=int(a.id)
+ ring.decor.sigil(h,p,false,false,0.,clampf(height/76.,.8,2.5))
+ match id:
+  12,13:lights.director.frame(h,lights.director.FALLEN,p,height)
+  9:fallen(h,{"id":5},Rect2(p-Vector2(0,height-5.),Vector2(0,height)))
+  2,22:opponents.draw(h,a,8,p,height)
+  _:
+   var body=g.artwork(a.img)
+   var dim=body.get_size()*foe_scale(a)
+   var angle=PI*.5 if dim.y>dim.x else PI
+   var extent=dim.x if dim.y>dim.x else dim.y
+   h.draw_set_transform(p-Vector2(0,extent*.5),angle,Vector2.ONE)
+   h.draw_texture_rect(body,Rect2(-dim*.5,dim),false,Color("b3aabd"))
+   h.draw_set_transform_matrix(Transform2D.IDENTITY)
+
 func fallen(h,a,dest):
  if fallen_sheet==null:
-  var image=Image.load_from_file("res://art/battle/down.png")
+  var image=preload("res://scripts/hd_image.gd").art("res://art/battle/down.png")
   image.generate_mipmaps()
   fallen_sheet=ImageTexture.create_from_image(image)
  var size=fallen_sheet.get_size()/Vector2(1,5)
@@ -1267,7 +1528,7 @@ func gesture(a,row):
  var index=(0 if row==1 else -1) if int(a.id) in [1,3] else {1:1,4:2,3:3}.get(row,-1)
  if index<0:return Rect2()
  if gesture_sheet==null:
-  var image=Image.load_from_file("res://art/battle/gestures.png")
+  var image=preload("res://scripts/hd_image.gd").art("res://art/battle/gestures.png")
   image.generate_mipmaps()
   gesture_sheet=ImageTexture.create_from_image(image)
  return GESTURES[index][int(a.id>2)]
@@ -1319,10 +1580,13 @@ func stance(a,hp,slot=-1):
   var shown=ring.steps[0][1][slot]
   if shown[1]:return 1
   if shown[3]:return 2
- elif a.has("casting"):return 1
- elif a.guard:return 2
+ else:
+  var displayed=shown_unit(-1-slot) if slot>=0 else a
+  if displayed.has("casting"):return 1
+  if displayed.guard:return 2
  return 3 if hp*4<=a.maxhp else 0
 
+var chapter_art=preload("res://scripts/chapter_party_art.gd").new()
 func costume_sheet(actor):
  return early_sheet if int(actor.id) in [1,2] else trial_sheet
 
@@ -1332,7 +1596,7 @@ func trial_region(actor,row=0):
  if column==null:return Rect2()
  var early=int(actor.id) in [1,2]
  if costume_sheet(actor)==null:
-  var im=Image.load_from_file("res://art/battle/early_party.png" if early else "res://art/battle/party_chibi.png")
+  var im=preload("res://scripts/hd_image.gd").art("res://art/battle/early_party.png" if early else "res://art/battle/party_chibi.png")
   if im==null:return Rect2()
   im.generate_mipmaps()
   if early:early_sheet=ImageTexture.create_from_image(im)
@@ -1357,6 +1621,13 @@ func pose_playing(slot):
 func party_rect(i):
  var size=g.party[i].get_child(1).texture.get_size()/4
  var stage=stage_layout()
+ if state.get("troop",0)>=35 and state.troop<=51:
+  size*=112./size.y
+  var feet=Vector2(798+i*35,220+i*109)
+  if stage!=null and g.item[4]=="b沙漠.jpg":
+   if state.team.size()>stage.feet.size():feet=Vector2(773+(i%2)*146,371+(i/2)*146+(i%2)*42)
+   else:feet=Vector2(stage.feet[i][0],stage.feet[i][1])
+  return Rect2(feet-Vector2(size.x*.5,size.y),size)
  if stage==null or i>=stage.feet.size():return Rect2(Vector2(805+i*23,144+i*116),size*2)
  var pose=stage.feet[i]
  size*=pose[2]
@@ -1371,7 +1642,10 @@ func body_foot(unit):
  return foot+Vector2(0,foe_height(unit)*.06)
 
 func body_height(unit):
- if unit.actor:return party_rect(state.team.find(unit)).size.y
+ if unit.actor:
+  var height=party_rect(state.team.find(unit)).size.y
+  return height if g.hd.is_empty() else chapter_art.model_height(int(unit.id),height)
+ if (opponents.handles(unit) or unit.img in ["b幽幽子.png","b妖梦.png"]) and not g.hd.is_empty():return foe_height(unit)
  return g.artwork(unit.img).get_height()*foe_scale(unit)
 
 func pose_reference(unit,custom):
@@ -1379,7 +1653,14 @@ func pose_reference(unit,custom):
  return trial_region(unit).size.y
 
 func party_anchor(i):
- return party_rect(i).get_center() if stage_layout()!=null else Vector2(852,198+116*i)
+ return party_rect(i).get_center() if stage_layout()!=null or int(state.get("troop",0)) in range(35,52) else Vector2(852,198+116*i)
+
+const DEADLINE=preload("res://scripts/turn_clock.gd")
+func remaining_turns():
+ if g.mode!="battle" or not state.flags.get("24",0):return -1
+ # Troop page zero starts V30. Use the displayed turn while the previous action is animating.
+ var count=int(state.variables.get("30",0))
+ return maxi(0,count+int(state.round_no)-int(displayed_turn()[1]))
 
 func point(i):
  var n=state.foes.size()
@@ -1398,6 +1679,12 @@ func point(i):
    for pt in spots:top=minf(top,pt[1])
    dy=maxf(0.,ground-top)
   return Vector2(spots[i][0],spots[i][1]+dy)
+ if g.map_id in [35,36,67,68,71]:
+  # Keep the back rank on the sand, away from the rock on the left.
+  if n==2:return [Vector2(506,311),Vector2(298,413)][i]
+  if n==3:return [Vector2(510,318),Vector2(346,442),Vector2(242,307)][i]
+  var phase=i*TAU/n-.35
+  return Vector2(386+176*cos(phase),381+99*sin(phase))
  var angle=i*TAU/n-.35
  return Vector2(326+232*cos(angle),maxf(351,ground+156)+156*sin(angle))
 func inventory(h):
@@ -1415,26 +1702,87 @@ func inventory(h):
 func panel(h):
  g.kit.draw_panel(h)
 
-# Resolve recoil from the same hit clock as shown_hp. Multi-hit skills
-# restart the short motion instead of displacing the sprite cumulatively.
-func recoil(i):
- var offset=0.
+# Presentation only. x/y are the foot offset, z is the recoil angle.
+func reaction(i,light):
+ var side=1. if i<0 else -1.
+ var rise=0.
+ var force=0.
+ if light!=null and light.id in [39,311] and light.has("targets"):
+  var unit=state.team[-1-i] if i<0 else state.foes[i]
+  for j in light.targets.size():
+   if is_same(light.targets[j],unit):
+    var t=elapsed*40.-light.start
+    rise=lights.contact_fx.lift(light,j,t)
+    # A landing outlasts the final contact. Only settle a target that was lifted.
+    if rise<=12. and t>light.hits[-1] and lights.contact_fx.lift(light,j,t-6.)>12.:
+     force=.23
+    break
  for ev in events:
   if ev[0]!=i or ev[3]>=ev[4] or ev[3]<=0:continue
   var age=elapsed-ev[1]
-  if age<0. or age>=.18:continue
-  var t=age/.18
-  offset=maxf(offset,6.*sin(PI*t)*(1.-t))
- return offset if i<0 else -offset
+  if age<0. or age>=.32:continue
+  force=maxf(force,(.57+.43*smoothstep(0.,.055,age))*(1.-smoothstep(.07,.32,age)))
+ var air=clampf(rise/90.,0.,1.)
+ return Vector3(side*(force*10.+air*7.),-rise,side*(force*.115+air*.21))
+
+# Restart on a real hit only. Never interrupt airborne art or recover on a miss.
+func hit_age(i):
+ var ticks=INF
+ for ev in events:
+  if ev[0]==i and ev[3]<ev[4] and ev[3]>0 and ev[1]<=elapsed:
+   ticks=minf(ticks,(elapsed-ev[1])*40.)
+ return ticks
+
+func draw_wound(h,id,i,pivot,size,tint,mirror=false):
+ var age=hit_age(i)
+ var settle_at=[0.,5.,8.,4.,8.,6.][id]
+ if age>=settle_at and tint.a<=.01:
+  idle.recover(h,id,pivot,size,mirror)
+ else:idle.hurt(self,h,id,pivot,size,tint,mirror)
+
+func recoil(i):
+ return reaction(i,lights.current(self)).x
+
+func airborne_target(h,a,pivot,height,mirror):
+ var center=pivot-Vector2(0,height*.48)
+ if opponents.handles(a) and not g.hd.is_empty():
+  var s=opponents.sample(a,8,height)
+  h.draw_texture_rect(s[0],Rect2(center-s[1]*.5,s[1]),false)
+  return
+ if not a.actor and a.img=="b幽幽子.png" and not g.hd.is_empty():
+  lights.director.frame(h,8,center,foe_height(a))
+  return
+ var id=int(a.id) if a.actor else (5 if a.img=="b妖梦.png" else 0)
+ if not g.hd.is_empty() and id in chapter_art.SHEETS:
+  chapter_art.paint(self,h,id,5,pivot,height,Color.TRANSPARENT,0)
+  return
+ if id in [1,2,3,4,5] and not g.hd.is_empty():
+  idle.airborne(h,id,center,height,mirror)
+  return
+ var tex=foe_pose(a) if not a.actor else costume_sheet(a)
+ var region=Rect2(Vector2.ZERO,tex.get_size()) if not a.actor else trial_region(a)
+ if a.actor and not region.has_area():
+  tex=g.party[members().find(id)].get_child(1).texture
+  region=Rect2(Vector2(0,tex.get_height()/4.),tex.get_size()/4.)
+ var size=region.size*(height/region.size.y)
+ h.draw_set_transform(center,(-1. if mirror else 1.)*PI*.5,Vector2.ONE)
+ h.draw_texture_rect_region(tex,Rect2(-size*.5,size),region)
+ h.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func stagger(h,pivot,angle):
+ var tr=Transform2D(angle,Vector2.ZERO)
+ tr.origin=pivot-tr*pivot
+ h.draw_set_transform_matrix(tr)
 
 func shown_hp(i):
  var hp=null
- for ev in events:
+ for j in events.size():
+  var ev=events[j]
   if ev[0]!=i:continue
   if hp==null:hp=ev[4]
   if ev[1]>elapsed:break
-  hp=ev[3]
- return (state.foes[i].hp if i>=0 else state.team[-1-i].hp) if hp==null else hp
+  hp=revival_hits.get(j,ev[3])
+ return shown_unit(i).hp if hp==null else hp
 func prediction():
  var order=[]
  for a in alive(state.team):order.append([delay(a),g.texts.unit(a).split(" ")[-1],true])
@@ -1443,10 +1791,10 @@ func prediction():
  return order
 var backdrops={}
 func backdrop(h,name):
- var data=ring.cfg.backgrounds.get(name)
+ var data=background_data(name)
  if data!=null and not g.hd.is_empty():
   if not backdrops.has(data.path):
-   var im=Image.load_from_file(data.path)
+   var im=preload("res://scripts/hd_image.gd").art(data.path)
    if im!=null:
     im.generate_mipmaps()
     backdrops[data.path]=ImageTexture.create_from_image(im)
@@ -1466,15 +1814,28 @@ func foe_scale(a):
  return minf(size/art.x,size*.93/art.y)
 
 func foe_height(a):
+ if not g.hd.is_empty() and poses.CH2.has(a.img):return poses.CH2[a.img][2]
  # Logical pixels on the 1280x720 battle canvas. The source files include
  # different margins, so the two redrawn bodies need explicit footprints.
  if not g.hd.is_empty():
   match a.img:
-   "b幽幽子.png":return 119
+   "b幽幽子.png","b妖梦.png":
+    if not state.get("team",[]).is_empty() and not g.party.is_empty():
+     var slot=state.team.find_custom(func(u):return int(u.id)==5)
+     return party_rect(slot if slot>=0 and slot<g.party.size() else 0).size.y
+    return 108.
    "b剑道馆弟子1.png":return 108
-   "b妖梦.png","b香霖子.png","b黑衣人1.png":return 114
+   "b黑衣人1.png":
+    var slot=state.get("team",[]).find_custom(func(u):return int(u.id) in [1,3])
+    var reference=party_rect(slot).size.y if slot>=0 and slot<g.party.size() else 100.
+    # The hood and narrow cloak give him less visual weight at equal height.
+    return reference*1.12
+   "bS娘.png":return 108.
+   "b香霖子.png":return 101.
    "b拟态门徒.png":return 116
    "b小蜜蜂.png":return 34
+   "b影牙巨龙.png":
+    if state.foes.size()==1:return 346.
  var height=g.tex(a.img).get_height()
  return mini(357 if state.foes.size()==1 else (155 if state.foes.size()<5 else 108),roundi(height*lerpf(2.05,3.15,smoothstep(48.,108.,height))))
 
@@ -1482,6 +1843,52 @@ func breath_scale(seconds,slot):
  var phase=fposmod(seconds/(3.35+.19*(slot%4))+slot*.381966,1.)
  var breath=smoothstep(.0,.39,phase) if phase<.39 else 1.-smoothstep(.39,.94,phase)
  return 1.+.014*(breath-.5)
+
+func dizzy_boss(h,a,p,size,tint):
+ var id=int(a.id)
+ var t=g.idle_seconds
+ var tilt=0.
+ var drop=0.
+ var body=g.artwork(a.img)
+ match id:
+  9:
+   idle.paint(self,h,5,p,size,t*.86,tint,true,true)
+   return
+  12,13:
+   var wave=t*(3.05 if id==12 else 4.25)
+   lights.director.frame(h,14,p,size,1.,1.,.07*sin(wave)+.035*sin(wave*2.),2.+sin(wave))
+   return
+  2:
+   opponents.draw(h,a,opponents.COWER,p,size,false,2.5+1.8*sin(t*12.)*pow(.5+.5*cos(t*4.),2.))
+   return
+  22:
+   h.draw_set_transform(p,.105+.057*sin(t*2.8),Vector2.ONE)
+   opponents.draw(h,a,7,Vector2.ZERO,size,false,1.+cos(t*5.6))
+   h.draw_set_transform_matrix(Transform2D.IDENTITY)
+   return
+  1:
+   body=poses.flight(t*.46)
+   tilt=.09*sin(t*2.65)
+   drop=.048*sin(t*4.1)
+  80:
+   tilt=.06+.047*cos(t*2.1)
+   drop=.024*sin(t*2.1)
+  14,174:
+   var buzz=t*(6.7 if id==14 else 8.4)
+   tilt=.25*sin(buzz*.5)+.045*sin(buzz*3.)
+   drop=.12*sin(buzz)
+  16:tilt=.29+.12*cos(4.2*t)+.05*sin(13.*t)
+  21:
+   tilt=.37*sin(t*3.65)
+   drop=.09*cos(t*7.3)
+  23:
+   tilt=.38*sin(t*5.)
+   drop=-.16*absf(sin(t*3.6))
+ var dim=body.get_size()*foe_scale(a)
+ var center=p+Vector2(0,dim.y*(drop-.5))
+ h.draw_set_transform(center,tilt,Vector2.ONE)
+ h.draw_texture_rect(body,Rect2(-dim*.5,dim),false)
+ h.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func idle_transform(h,foot,slot):
  if not tracks.is_empty() and lights.current(self)!=null:return
@@ -1497,17 +1904,23 @@ func base_foe_pose(a):
  if active!=null and active.id==300 and is_same(active.actor,a):return g.artwork(a.img)
  if not g.hd.is_empty() and a.img==poses.DRAGON:return poses.flight(g.clock)
  if not g.hd.is_empty() and a.has("casting"):
-  if a.img=="b幽幽子.png":return poses.dojo(1 if int(a.casting.get("skill_id",0)) in [314,315] else 2)
+  if a.img=="b幽幽子.png":return poses.enemy(a.img,1)
   if a.img=="b妖梦.png":return poses.enemy(a.img,1)
  for action in stationary:
   if not is_same(action[0],a):continue
   var t=elapsed*40.-action[1]
   if t>=-6 and t<11:return poses.enemy(a.img,1 if t< -1 else 2 if t<5 else 3)
- if not g.hd.is_empty() and a.img=="b幽幽子.png":return poses.dojo(1)
+ if not g.hd.is_empty() and a.img=="b幽幽子.png":return poses.enemy(a.img)
  return g.artwork(a.img)
 
+var layers=preload("res://scripts/combat_layers.gd").new()
 func draw(h):
  var light=lights.current(self)
+ if light!=null and layers.ROUTES.has(light.id) and light.has("beats") and not light.victims.is_empty():
+  if not is_instance_valid(layers.vp):layers.setup(g)
+  if not light.has("layer_ready"):layers.bind_fx(self,light)
+  layers.prepare(self,light)
+  layers.soundtrack(self,h,light)
  if light!=null and light.id==327:
   lights.quake_camera(h,light,elapsed*40.-light.start)
   backdrop(h,g.item[4])
@@ -1519,6 +1932,7 @@ func draw(h):
  else:
   backdrop(h,g.item[4])
  if light!=null:lights.background(self,h,light)
+ if light!=null and light.has("layer_ready"):layers.draw_layer(self,h,light,true)
  var e=state.foes[state.target]
  var won=g.mode=="win" and g.events.outcome in ["","victory"] and state.has("result_sheet")
  var targeting=g.mode=="battle" and g.events.scene=="" and ring.tab=="enemy" and not ring.busy() and e.hp>0
@@ -1540,26 +1954,65 @@ func draw(h):
   var p=point(i)
   var size=foe_height(a)
   if state.foes.size()==1 and stage_layout()==null:p.y=363
+  if is_boss(a) and shown_hp(i)<=0:
+   fallen_boss(h,a,p+Vector2(0,size*.06),size)
+   continue
   var tint=flash_at(a)
+  if tint!=null and light!=null and light.id==98 and light.has("layer_ready") and light.victims.has(a):
+   if layers.collapse(self,h,a):continue
   if tint!=null:
    if stage_layout()!=null:
     var width=g.artwork(a.img).get_width()*foe_scale(a)
-    ring.decor.sigil(h,p+Vector2(0,size*.055),false,false,elapsed,clampf(width/84.,.39,1.5))
+    ring.decor.sigil(h,p+Vector2(0,size*.055),false,false,elapsed,clampf(width/84.,.39,1.5),foe_alpha(i))
    if targeting and state.foes.size()>1 and i==state.target:h.skin.glow(p.x,p.y-size*.36,size*.65,h.GOLD)
-   if not g.hd.is_empty() and a.img==poses.DRAGON:
+   var dizzy=is_boss(a) and shown_unit(i).effects.has("2") and not g.hd.is_empty()
+   if not dizzy and not g.hd.is_empty() and a.img==poses.DRAGON:
     p.y-=8.*sin(TAU*g.clock/1.05-PI*.7)
-   p.x+=recoil(i)
-   idle_transform(h,p+Vector2(0,size*.06),i+5)
+   var impact=reaction(i,light)
+   p+=Vector2(impact.x,impact.y)
+   var pivot=p+Vector2(0,size*.06)
+   if dizzy and impact.z==0. and impact.y>=-12.:
+    dizzy_boss(h,a,pivot,size,tint)
+    continue
+   if not dizzy and is_boss(a) and foe_cast(i) and impact.y>=-12.:
+    lights.chant(h,a,pivot,size,g.clock)
+   if impact.y< -12.:
+    airborne_target(h,a,pivot,body_height(a),true)
+    continue
+   if opponents.handles(a) and not g.hd.is_empty():
+    opponents.guard(self,h,a,pivot,size,impact.z!=0. or shown_hp(i)<=0,tint,i)
+    continue
+   if a.img=="b幽幽子.png" and not g.hd.is_empty():
+    lights.director.guard(self,h,a,pivot,size,impact.z!=0.,tint,i)
+    continue
+   if impact.z!=0.:
+    stagger(h,pivot,impact.z)
+    if a.img=="b妖梦.png" and not g.hd.is_empty():
+     draw_wound(h,5,i,pivot,size,tint,true)
+     h.draw_set_transform_matrix(Transform2D.IDENTITY)
+     continue
    var body=foe_pose(a)
+   if not g.hd.is_empty() and a.img=="b鬼神大.png":
+    if impact.z!=0. or hit_age(i)<5.:body=poses.enemy(a.img,2)
+    elif foe_cast(i):body=poses.enemy(a.img,1)
+   if not g.hd.is_empty() and a.img=="b妖梦.png":
+    if foe_cast(i):drawings.draw(h,5,1,pivot,size,true)
+    elif body!=g.artwork(a.img):drawings.draw(h,5,5,pivot,size,true)
+    else:idle.paint(self,h,5,pivot,size,g.idle_seconds+.31,tint,true)
+    continue
+   if impact.z==0. and light!=null and is_same(light.actor,a) and not light.get("cast_list",[]).size() and light.has("victims") and light.id!=300:
+    var move=lights.review.foe_shift(self,light,elapsed*40.-light.start)
+    h.draw_set_transform_matrix(Transform2D(move.z,pivot+Vector2(move.x,move.y))*Transform2D(0.,-pivot))
+   elif impact.z==0.:idle_transform(h,pivot,i+5)
    var ready=not g.hd.is_empty() and a.img=="b妖梦.png" and int(a.get("casting",{}).get("skill_id",0)) in [309,310,311]
    if ready:body=poses.dojo(0)
    var dim=body.get_size()*(body_height(a)/poses.IAIDO_HEIGHT if ready else foe_scale(a))
    var box=Rect2(p.x-dim.x/2.,p.y+size*.06-dim.y,dim.x,dim.y)
    if ready:box.size.x*=-1.
-   h.draw_texture_rect(body,box,false)
+   var opacity=foe_alpha(i)
+   h.draw_texture_rect(body,box,false,Color(1,1,1,opacity))
+   tint.a*=opacity
    if tint.a>0:h.draw_texture_rect(mask_for(body),box,false,tint)
-   if a.img=="b幽幽子.png" and a.effects.has("28") and not g.hd.is_empty():
-    lights.director.edge(h,box.position+box.size*(Vector2(.94,.027) if body==poses.dojo(2) else Vector2(.07,.68) if body==poses.dojo(1) else Vector2(.93,.68)),elapsed*40.)
    h.draw_set_transform_matrix(Transform2D.IDENTITY)
  for i in state.team.size():
   var a=state.team[i]
@@ -1576,12 +2029,71 @@ func draw(h):
     if not pouch and selected_scope() in [5,6] and i==ally_slot(selected_scope()):h.jewel(dest.end.x+15,dest.get_center().y,9,h.GOLD)
     ring.badge(h,i)
     continue
-   dest.position.x+=recoil(-1-i)
-   if not g.hd.is_empty() and int(a.id) in [2,4] and a.effects.has("21") and not a.has("casting"):
-    lights.treasures.focus(self,h,a,Vector2(dest.get_center().x,dest.end.y-5.),dest.size.y,1.,1.)
+   var impact=reaction(-1-i,light)
+   dest.position+=Vector2(impact.x,impact.y)
+   if not g.hd.is_empty() and int(a.id) in chapter_art.SHEETS:
+    var foot=Vector2(dest.get_center().x,dest.end.y-5.)
+    var phase=stance(a,staged_hp,i)
+    if staged_hp<=0:phase=6
+    elif impact.y< -12.:phase=5
+    elif impact.z!=0. or hit_age(-1-i)<4.:phase=4
+    elif shown_unit(-1-i).effects.has("2"):phase=3
+    if phase==4:stagger(h,foot,impact.z)
+    var area=chapter_art.paint(self,h,int(a.id),phase,foot,body_height(a),tint,i)
+    if phase==4:h.draw_set_transform_matrix(Transform2D.IDENTITY)
+    if a.has("xufu_states"):lights.enhanced(h,a,area,phase,g.clock)
+    if not pouch and selected_scope() in ([5,6] if staged_hp<=0 else [3,5]) and i==ally_slot(selected_scope()):
+     h.jewel(area.end.x+15,area.get_center().y,9,h.GOLD)
+    ring.badge(h,i)
+    continue
+   if impact.y< -12. and not g.hd.is_empty():
+    airborne_target(h,a,Vector2(dest.get_center().x,dest.end.y-5.),dest.size.y,false)
+    ring.badge(h,i)
+    continue
+   if impact.z!=0.:
+    var pivot=Vector2(dest.get_center().x,dest.end.y-5.)
+    stagger(h,pivot,impact.z)
+    if not g.hd.is_empty() and int(a.id) in [1,2,3,4,5]:
+     draw_wound(h,int(a.id),-1-i,pivot,dest.size.y,tint)
+    else:
+     h.draw_texture_rect_region(tex,dest,region)
+    h.draw_set_transform_matrix(Transform2D.IDENTITY)
     ring.badge(h,i)
     continue
    var pose=stance(a,staged_hp,i)
+   var visible_unit=shown_unit(-1-i)
+   if visible_unit.effects.has("2") and not g.hd.is_empty() and int(a.id) in [1,2,3,4,5]:
+    var foot=Vector2(dest.get_center().x,dest.end.y-5.)
+    idle.paint(self,h,int(a.id),foot,dest.size.y,g.idle_seconds,tint,false,true)
+    if not pouch and selected_scope() in [3,5] and i==ally_slot(selected_scope()):h.jewel(dest.end.x+15,dest.get_center().y,9,h.GOLD)
+    ring.badge(h,i)
+    continue
+   if pose==2 and not g.hd.is_empty() and int(a.id) in [1,2,3,4,5]:
+    var guard_box=idle.defend(self,h,int(a.id),Vector2(dest.get_center().x,dest.end.y-5.),dest.size.y,tint)
+    if a.has("xufu_states"):lights.enhanced(h,a,guard_box,pose,g.clock)
+    if not pouch and selected_scope() in [3,5] and i==ally_slot(selected_scope()):h.jewel(guard_box.end.x+15,guard_box.get_center().y,9,h.GOLD)
+    ring.badge(h,i)
+    continue
+   if not g.hd.is_empty() and int(a.id) in [2,4] and visible_unit.effects.has("21") and not visible_unit.has("casting"):
+    lights.treasures.focus(self,h,a,Vector2(dest.get_center().x,dest.end.y-5.),dest.size.y,1.,1.)
+    ring.badge(h,i)
+    continue
+   if pose==0 and not g.hd.is_empty() and int(a.id) in [1,2,3,4,5]:
+    var ground=Vector2(dest.get_center().x,dest.end.y-5.)
+    var drawn=idle.paint(self,h,int(a.id),ground,dest.size.y,g.idle_seconds,tint)
+    if a.has("xufu_states"):lights.enhanced(h,a,drawn[0],pose,g.clock,drawn[1])
+    if not pouch and selected_scope() in [3,5] and i==ally_slot(selected_scope()):h.jewel(drawn[0].end.x+15,drawn[0].get_center().y,9,h.GOLD)
+    ring.badge(h,i)
+    continue
+   # A queued turn can already have consumed casting before the HUD catches up.
+   var seal=pose==1 and int(a.id) in [1,3]
+   if not seal and not g.hd.is_empty() and int(a.id) in [3,4,5]:
+    var id=int(a.id)
+    var box=drawings.draw(h,id,drawings.STANCES[id][pose],Vector2(dest.get_center().x,dest.end.y-5.),dest.size.y)
+    if a.has("xufu_states"):lights.enhanced(h,a,box,pose,g.clock)
+    if not pouch and selected_scope() in [3,5] and i==ally_slot(selected_scope()):h.jewel(box.end.x+15,box.get_center().y,9,h.GOLD)
+    ring.badge(h,i)
+    continue
    var custom=gesture(a,pose) if staged_hp>0 else Rect2()
    var sample=custom if custom.has_area() else trial_region(a,pose)
    if sample.has_area():
@@ -1617,21 +2129,34 @@ func draw(h):
  if light!=null:
   motion.draw(self,h,light)
   lights.foreground(self,h,light)
- if g.mode=="battle":
+  if light.has("layer_ready"):layers.draw_layer(self,h,light,false)
+ for j in range(riposte_fx.size()-1,-1,-1):
+  var cut=riposte_fx[j]
+  var age=(elapsed-cut[2])*40.
+  if age>14.:riposte_fx.remove_at(j)
+  elif age>=-9.:lights.contact_fx.counter_cut(h,cut[0],cut[1],age,cut[3])
+ if g.mode=="battle" or (won and elapsed<result_start) or (not won and not defeat_ready()):
   for side in [state.foes,state.team]:
    for i in side.size():
     var unit=side[i]
-    if not unit.effects.is_empty() and status_visible(unit,i):
-     ring.marks.on_body(h,unit,db,status_box(unit,i),g.clock+i*.37)
- draw_damage(h)
+    var visible_unit=shown_unit(-1-i if unit.actor else i)
+    if not visible_unit.effects.is_empty() and status_visible(unit,i):
+     ring.marks.on_body(h,visible_unit,db,status_box(unit,i),g.clock+i*.37)
+ if show_damage_numbers:draw_damage(h)
  draw_totals(h)
  if g.events.scene!="":return
+ var remaining=remaining_turns()
+ if remaining>=0:DEADLINE.draw(h,remaining)
+ lights.draw_title(self,h,60 if remaining>=0 else 0)
  if g.mode=="battle":
   ring.draw(h)
   return
  if won:
   ring.rail(h)
   if elapsed>=result_start:ring.results(h,state.result_sheet,elapsed-result_start)
+  return
+ if (g.mode=="lost" or g.events.outcome in ["defeat","timeout"]) and not defeat_ready():
+  ring.rail(h)
   return
  if g.mode=="lost":
   if defeat_ready():
@@ -1665,6 +2190,7 @@ func defeat_ready():
 
 var slots=[]
 var sounds={}
+var hit_audio=preload("res://scripts/hit_audio.gd").new()
 func unit_anchor(unit):
  var side=state.team if unit.actor else state.foes
  var idx=side.find_custom(func(v):return is_same(v,unit))
@@ -1672,6 +2198,7 @@ func unit_anchor(unit):
 func next_tick():
  var at=int(elapsed*40)
  for track in tracks:at=maxi(at,track.end_tick)
+ for end in retire_at.values():at=maxi(at,ceili(end*40.))
  return at
 func unit_fx_anchor(id,unit):
  var height=party_rect(state.team.find_custom(func(a):return is_same(a,unit))).size.y if unit.actor else foe_height(unit)
@@ -1692,6 +2219,7 @@ func flash_at(unit):
  var color=Color.TRANSPARENT
  for track in tracks:
   if track.has("evaded") or track.get("custom_impact",false) or track.get("iaido",false) or track.get("treasure",false) or track.get("volcano",false) or track.get("eruption",false) or track.get("xufu",false) or track.get("curse_fire",false) or track.get("spirit_charge",false) or now<track.get("phoenix_hit",-1):continue
+  if unit==null and track.id=="173":continue
   if unit!=null and not is_same(track.unit,unit):continue
   for q in g.media.battle_fx[track.id].flashes:
    if (q[1]==2)!=(unit==null):continue
@@ -1738,13 +2266,18 @@ func update_fx(h):
  hide_fx()
  if g.mode not in ["battle","win","lost"]:return
  sync_collapses()
+ if remedy_cue!="" and elapsed>=remedy_at:
+  g.effect(remedy_cue)
+  remedy_cue=""
  for ev in events:
-  if ev.size()==7 and ev[2]=="MISS" and not ev[6] and ev[1]<=elapsed:
+  if ev.size()==7 and ev[2] is String and ev[2]=="MISS" and not ev[6] and ev[1]<=elapsed:
    ev[6]=true
    g.effect("miss_swing")
  var tint=flash_at(null)
  var light=lights.current(self)
- if light!=null and light.dash:tint.a*=.26
+ if light!=null:
+  var limit=.075 if light.id in [12,57,60,63,320,337,347,348,357,358,359,616,617,927] else .17
+  tint.a=minf(limit,tint.a*(.26 if light.dash else .55))
  if tint.a>0:
   if not flash_layer:
    flash_layer=ColorRect.new()
@@ -1756,7 +2289,25 @@ func update_fx(h):
   flash_layer.show()
  var used=0
  for track in tracks:
+  if track.has("audio_plan"):hit_audio.advance(self,h,track,elapsed*40.)
   var tick=elapsed*40.-track.at
+  if track.has("finish_at") and elapsed*40.>=track.finish_at:
+   if elapsed*40.<track.end_tick:
+    var unit=state.team[track.performer]
+    var obj=effect_slot(h,used)
+    var s=drawings.Q.spell(15,body_height(unit),false)
+    obj.texture=s[0]
+    obj.region_rect=s[4]
+    obj.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    obj.material=null
+    obj.modulate=Color.WHITE
+    obj.rotation=0.
+    obj.flip_h=false
+    obj.scale=s[1]/s[4].size
+    obj.position=body_foot(unit)+Vector2(.5-s[2],-.5)*s[1]
+    obj.show()
+    used+=1
+   continue
   if track.has("rainbow_speed"):
    if elapsed*40.>=track.end_tick:continue
    tick*=track.rainbow_speed
@@ -1772,7 +2323,7 @@ func update_fx(h):
   if track.has("fists") and elapsed*40.>=track.combo_start and elapsed*40.<track.end_tick:
    var offset=tick-track.fists
    var first=track.at+track.fists
-   combo.attack(effect_slot(h,used),state.team[track.performer],party_rect(track.performer),track.pos,offset,first-track.combo_start,track.end_tick-first)
+   combo.attack(drawings,effect_slot(h,used),state.team[track.performer],party_rect(track.performer),track.pos,offset,first-track.combo_start,track.end_tick-first)
    used+=1
    tick-=clampf(offset,0.,12.)*2./3.
   if tick<0:continue
@@ -1799,7 +2350,9 @@ func update_fx(h):
    spr.show()
 
 func burn_visible(unit):
- if not unit.effects.has("22"):return false
+ var slot=(state.team if unit.actor else state.foes).find_custom(func(u):return is_same(u,unit))
+ var view=shown_unit(-1-slot if unit.actor else slot) if slot>=0 else unit
+ if not view.effects.has("22"):return false
  for track in tracks:
   if track.has("ignite_after") and elapsed*40.+.00001<track.end_tick:
    for target in track.ignite_after:
@@ -1807,29 +2360,38 @@ func burn_visible(unit):
  return true
 
 func status_visible(a,i):
- return a.hp>0 and flash_at(a)!=null and (not a.actor or not pose_playing(i))
+ return shown_hp(-1-i if a.actor else i)>0 and flash_at(a)!=null and (not a.actor or not pose_playing(i))
 
 func status_box(a,i):
  if a.actor:
   var rect=party_rect(i)
-  rect.position.x+=recoil(-1-i)
+  var impact=reaction(-1-i,lights.current(self))
+  rect.position+=Vector2(impact.x,impact.y)
   return rect
- var foot=point(i)+Vector2(recoil(i),foe_height(a)*.06)
+ var offset=reaction(i,lights.current(self))
+ var foot=point(i)+Vector2(offset.x,foe_height(a)*.06+offset.y)
+ if int(a.id)==2 and opponents.handles(a) and not g.hd.is_empty() and offset.y>=-12. and not motion.performing(lights.current(self),a):
+  if opponents.guard_index(self,a,offset.z!=0. or shown_hp(i)<=0,i)==opponents.COWER:
+   if state.foes.size()==1 and stage_layout()==null:foot.y+=363.-point(i).y
+   var crouch=opponents.sample(a,opponents.COWER,foe_height(a))
+   return Rect2(foot-crouch[1]*Vector2(crouch[2],1.),crouch[1])
  var dim=g.artwork(a.img).get_size()*foe_scale(a)
  return Rect2(foot-Vector2(dim.x*.5,dim.y),dim)
 
 var fx_materials={}
-func fx_material(mode,hue):
- var key=Vector2i(mode,hue)
+func fx_material(mode,hue,mist=false):
+ var key=Vector2i(mode+10*int(mist),hue)
  if fx_materials.has(key):return fx_materials[key]
  var mat=ShaderMaterial.new()
  var shader=Shader.new()
  shader.code="""shader_type canvas_item;
 render_mode %s, unshaded;
 uniform float shift;
+uniform bool mist;
 void fragment(){
  vec3 c=COLOR.rgb;
  float hi=max(c.r,max(c.g,c.b));
+ if(mist){COLOR.a*=0.76*smoothstep(0.0,0.45,hi);}
  float lo=min(c.r,min(c.g,c.b));
  float span=hi-lo;
  if(span>0.0 && shift>0.0){
@@ -1839,21 +2401,36 @@ void fragment(){
  }
 }"""%["blend_mix","blend_add","blend_sub"][mode]
  mat.shader=shader
+ mat.set_shader_parameter("mist",mist)
  mat.set_shader_parameter("shift",float(hue)/60.)
  mat.set_meta("blend",mode)
  fx_materials[key]=mat
  return mat
 const PUNCH_IMPACT="fx_a攻击-打击-重-006.wav"
+func cue_stream(file):
+ if not sounds.has(file):
+  var stream=g.content.audio(file)
+  # Some imported WAVs include sampler loops. Battle cues are always one-shots.
+  if stream is AudioStreamWAV:stream.loop_mode=AudioStreamWAV.LOOP_DISABLED
+  elif stream is AudioStreamOggVorbis or stream is AudioStreamMP3:stream.loop=false
+  sounds[file]=stream
+ return sounds[file]
+
 func play_cue(h,track,f,cue,index):
+ # Ordinary weapon attacks can still reach the raw animation sound table.
+ if cue[1].begins_with("fx_w攻击-枪炮-"):
+  cue=cue.duplicate()
+  cue[1]=layers.RIFLE if cue[1].contains("重") else layers.SHOT
+  cue[2]=100.
  var file=cue[1]
  if cue[3]*se_volume*f.volume<=0:
   cue_started.emit(int(track.id),index,file,0.,cue[2]*f.pitch,false)
   return
- if not sounds.has(file):sounds[file]=g.content.audio(file)
- if not sounds[file]:return
+ var stream=cue_stream(file)
+ if not stream:return
  var sound=AudioStreamPlayer.new()
  h.add_child(sound)
- sound.stream=sounds[file]
+ sound.stream=stream
  sound.pitch_scale=cue[2]*f.pitch/100.
  sound.volume_db=linear_to_db(maxf(.001,cue[3]*se_volume*f.volume/10000.))
  sound.finished.connect(sound.queue_free)
@@ -1862,18 +2439,14 @@ func play_cue(h,track,f,cue,index):
 func draw_track(h,track,index,used,weight=0.):
  var f=g.media.battle_fx[track.id]
  if track.last!=index and track.sound and not g.muted:
-  for cue in f.sounds:
-   var timing=35 if track.get("quickdraw",false) and cue[0]==34 else cue[0]
-   if timing<=track.last or timing>index:continue
+  for k in f.sounds.size():
+   if track.has("retimed") and track.retimed.has(k):continue
+   var cue=f.sounds[k]
+   if cue[0]<=track.last or cue[0]>index:continue
    if track.has("evaded") and cue[4]!=2:continue
    if cue[4]!=0 and (cue[4]==1)!=track.hit:continue
    if track.has("contacts") and cue[1]==PUNCH_IMPACT:continue
-   if track.get("quickdraw",false) and cue[0]==34:
-    var blade=cue.duplicate()
-    blade[1]="fx_a攻击-剑-重-002.wav"
-    blade[2]=96
-    play_cue(h,track,f,blade,index)
-   else:play_cue(h,track,f,cue,index)
+   play_cue(h,track,f,cue,index)
  track.last=index
  if track.get("custom_impact",false) or track.get("iaido",false) or track.get("treasure",false) or track.get("volcano",false) or track.get("eruption",false) or track.get("xufu",false) or track.get("curse_fire",false) or track.get("spirit_charge",false) or elapsed*40.<track.get("phoenix_hit",-1):return used
  if track.has("fists"):
@@ -1929,6 +2502,7 @@ func enemy_body(track,cell):
  return cell[0]<track.get("enemy_cells",0) and (track.enemy_cells!=20 or cell[0]>=18)
 
 func draw_cell(h,track,f,cell,used,alpha):
+ if track.get("strip_giant",false) and cell[0]<10:return used
  if track.get("performed",false) and (cell[0]<track.get("actor_cells",0) or enemy_body(track,cell)):return used
  if track.get("quickdraw",false) and cell[0]<10:return used
  var obj=effect_slot(h,used)
@@ -1948,7 +2522,9 @@ func draw_cell(h,track,f,cell,used,alpha):
  obj.scale=Vector2.ONE*cell[3]/100.*f.scale*g.media.visual.battle_scale*zoom
  obj.flip_h=bool(cell[5])!=mirrored
  obj.modulate.a=alpha*cell[6]/255.*f.opacity*g.media.visual.battle_opacity
- obj.material=fx_material(int(cell[7]),f.hue)
+ obj.modulate.a*=track.get('exposure',1.)
+ if track.get("dim_fx",false):obj.modulate.a*=.68
+ obj.material=fx_material(int(cell[7]),f.hue,track.get("moon_fog",false))
  obj.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
  if enemy_body(track,cell):
   # Only the body cells use the idle sprite scale. Sparks share the atlas.
@@ -1963,6 +2539,24 @@ func draw_cell(h,track,f,cell,used,alpha):
    obj.position.x-=body_size.x*.36
   if not g.hd.is_empty() and poses.atlas.enemies.has(attacker.img):
    var col=poses.attack_col(track,int(cell[0]))
+   if opponents.handles(attacker):
+    # Track 173 lands past the target. Its final pose looks back at them.
+    var reverse=not mirrored if track.enemy_cells==20 else mirrored
+    opponents.slot(obj,attacker,col,foe_height(attacker),obj.position+Vector2(0,body_size.y*.5),reverse)
+    return used
+   if attacker.img=="b幽幽子.png":
+    var drawing=lights.director.sample(lights.director.ATTACK[col],foe_height(attacker))
+    obj.texture=drawing[0]
+    obj.region_rect=drawing[4]
+    obj.scale=drawing[1]/drawing[4].size
+    obj.flip_h=mirrored
+    obj.position+=Vector2((.5-drawing[2])*drawing[1].x*direction,(body_size.y-drawing[1].y)*.5)
+    obj.show()
+    return used
+   if attacker.img=="b妖梦.png":
+    drawings.slot(obj,5,[0,4,5,6][col],obj.position+Vector2(0,body_size.y*.5),body_height(attacker),true)
+    obj.show()
+    return used
    obj.texture=poses.flight(track.last/20.) if attacker.img==poses.DRAGON else poses.enemy(attacker.img,col)
    obj.region_rect=Rect2(Vector2.ZERO,obj.texture.get_size())
    obj.position.y+=(body_size.y-obj.texture.get_height()*factor)*.5
@@ -1980,8 +2574,19 @@ func draw_cell(h,track,f,cell,used,alpha):
  elif cell[0]<track.get("actor_cells",0):
   var slot=track.performer
   var a=state.team[slot]
+  if track.has("chapter_poses"):
+   chapter_art.strike(obj,int(a.id),track.chapter_poses[int(cell[0])],party_rect(slot).size.y,cell)
+   return used
   var casting=db.fx[track.id][0]=="a妹红符卡动作.png"
   var row=1 if casting else (0 if int(cell[0])==0 else 4)
+  if int(a.id) in [3,4,5] and not (casting and int(a.id)==3):
+   var id=int(a.id)
+   var scale_y=party_rect(slot).size.y
+   var frame=drawings.STANCES[id][row]
+   if id==5:frame=[0,1,2,4,5,6,7,8,10,12][int(cell[0])]
+   drawings.slot(obj,id,frame,obj.position+Vector2(0,scale_y*.5-5.),scale_y,cell[1]<0 if row==4 and int(track.id) in [2,4] else false)
+   obj.show()
+   return used
   var custom=gesture(a,row)
   var region=custom if custom.has_area() else trial_region(a,row)
   var height=party_rect(slot).size.y
@@ -2010,7 +2615,7 @@ func remedies():
    if r.id==4:quantity=state.bag[1]
    if quantity>0:out.append([r,int(quantity)])
  for r in g.sys.db.recipes:
-  if r.stat==0 and state.loot.get(r.name,0)>0:
+  if not r.has("formula") and r.stat==0 and state.loot.get(r.name,0)>0:
    var obj=r.duplicate()
    obj.scope=db.remedies[str(int(obj.id))].scope
    obj.cure=db.remedies[str(int(obj.id))].minus_state_set
@@ -2018,6 +2623,8 @@ func remedies():
  return out
 # RGSS 109:298-299. Resolve inventory and stats once; hold subsequent
 # animation tracks until the user's cue and the recipient effect have played.
+var remedy_at=0.
+var remedy_cue=""
 func present_remedy(user,target,obj):
  var targets=alive(state.team) if obj.scope==4 else [target]
  var cast=int(obj.animation1_id)
@@ -2031,11 +2638,17 @@ func present_remedy(user,target,obj):
   for i in targets.size():
    var unit=targets[i]
    queue_track(impact,at,unit_fx_anchor(impact,unit),true,i==0,unit)
- var before=state.team.map(func(unit):return unit.hp)
+ var before=state.team.map(func(unit):return [unit.hp,unit.sp])
+ for member in state.team:stage_view(member,at/40.,view_of(member))
  use_remedy(user,target,obj)
+ remedy_at=at/40.
+ remedy_cue="item_restore" if int(obj.id) in [7,8] else "item_recover"
  for i in state.team.size():
   var hp=state.team[i].hp
-  if hp>before[i]:events.append([-1-i,at/40.,before[i]-hp,hp,before[i],0])
+  var spirit_gain=state.team[i].sp-before[i][1]
+  if hp>before[i][0]:events.append([-1-i,at/40.,before[i][0]-hp,hp,before[i][0],0])
+  # shown_hp reads slots 3 and 4 even when only spirit changed.
+  if spirit_gain>0:events.append([-1-i,at/40.,-spirit_gain,hp,hp,0,"sp"])
 
 func use_remedy(user,target,obj):
  var changed=false
@@ -2105,7 +2718,7 @@ func draw_items(h):
   var y=561+int((i-first)/4)*68
   h.skin.frame(x,y,292,55,h.skin.red if cursor==i else h.skin.jade,9,cursor==i)
   h.art(choices[i][0].icon,x+12,y+11,32,32)
-  h.txt(x+57,y+35,g.texts.product(choices[i][0])+" ×"+str(choices[i][1]),18)
+  h.txt(x+57,y+35,g.texts.product(choices[i][0])+" ×"+str(int(choices[i][1])),18)
 
 
 func grid_step(current,k,step,total):
@@ -2122,6 +2735,12 @@ var party_hits={}
 
 # A sequence may be calculated well before its animation starts. Cut off
 # the previous result on the attack timeline, even for an enemy or a miss.
+func schedule_fades(first):
+ for i in range(first,events.size()):
+  var hit=events[i]
+  if hit[0]>=0 and hit[3]<=0 and hit[4]>0 and not is_boss(state.foes[hit[0]]):
+   retire_at[hit[0]]=hit[1]+FADE_TICKS/40.
+
 func schedule_total(first,player_attack,start):
  if start<=elapsed:
   damage_totals.clear()
@@ -2137,7 +2756,6 @@ func schedule_total(first,player_attack,start):
   if ev[0]<0:continue
   last=maxf(last,ev[1])
   if ev[2] is String or ev[2]<=0 or ev[3]>ev[4]:continue
-  if ev[3]<=0:retire_at[ev[0]]=maxf(ev[1],next_tick()/40.)
   victim=ev[0]
   amount+=int(ev[2])
   party_hits[ev[0]]=party_hits.get(ev[0],0)+1
@@ -2155,12 +2773,17 @@ func tick_totals(seconds):
   if elapsed>=row.cutoff or row.age>=TOTAL_HOLD+TOTAL_FADE:damage_totals.remove_at(i)
 
 func restart_numbers():
+ remedy_cue=""
+ riposte_fx.clear()
  retire_at.clear()
  for i in range(damage_totals.size()-1,-1,-1):
   var row=damage_totals[i]
   if row.age<0. or elapsed>=row.cutoff:damage_totals.remove_at(i)
   else:row.cutoff=INF
  events=[]
+ pending_views.clear()
+ pending_turns.clear()
+ revival_hits.clear()
  elapsed=0.
 
 func menu_overlaps(rect):
@@ -2199,20 +2822,28 @@ func draw_totals(h):
  if row.age<0. or elapsed>=row.cutoff:return
  var font=ring.bold_font(h)
  var opacity=1.-smoothstep(TOTAL_HOLD,TOTAL_HOLD+TOTAL_FADE,row.age)
- var text="总伤  "+str(row.amount)
+ var text="总伤  %d"%row.amount
+ var chain="总连击  %d"%row.hits
  var width=font.get_string_size(text,0,-1,28).x
  var index=row.victim
- var center=total_center(index,maxf(width,font.get_string_size("总连击  "+str(row.hits),0,-1,21).x))
+ var center=total_center(index,maxf(width,font.get_string_size(chain,0,-1,21).x))
  var pos=center-Vector2(width*.5,0)
  h.draw_string_outline(font,pos,text,0,-1,28,6,Color(.105,.047,.13,opacity))
  h.draw_string(font,pos,text,0,-1,28,Color(Color("ffe296"),opacity))
 
- var chain="总连击  "+str(row.hits)
  var anchor=center+Vector2(-font.get_string_size(chain,0,-1,21).x*.5,30.)
  h.draw_string_outline(font,anchor,chain,0,-1,21,5,Color(.18,.047,.14,opacity))
  h.draw_string(font,anchor,chain,0,-1,21,Color(Color("ffc4df"),opacity))
 
+# JSON restores numeric hits as floats. Preserve textual results such as MISS.
+static func hit_label(ev,healing,spirit):
+ if ev[2] is String:return ev[2]
+ if healing:return "+%d"%(-ev[2] if spirit else ev[3]-ev[4])
+ return "%d"%ev[2]
+
+var show_damage_numbers=true
 func draw_damage(h):
+ var active_fx=lights.current(self)
  var font=ring.bold_font(h)
  var columns={}
  for ev in events:
@@ -2220,8 +2851,9 @@ func draw_damage(h):
   if age<0 or age>NUMBER_END:continue
   var anchor=point(ev[0]) if ev[0]>=0 else party_anchor(-1-ev[0])
   var healing=ev[3]>ev[4] or (ev[3]==ev[4] and not ev[2] is String and ev[2]<0)
-  var text="+"+str(int(ev[3]-ev[4])) if healing else str(ev[2])
-  if healing:
+  var spirit=ev.size()>6 and ev[6] is String and ev[6]=="sp"
+  var text=hit_label(ev,healing,spirit)
+  if healing and not spirit:
    var center=anchor-Vector2(0,foe_height(state.foes[ev[0]])*.45) if ev[0]>=0 else anchor
    var bloom=1.-smoothstep(.05,.52,age)
    h.skin.glow(center.x,center.y,82.,Color(.16,1.,.32,.85*bloom))
@@ -2229,15 +2861,22 @@ func draw_damage(h):
     var q=center+Vector2(sin(k*2.4+age*3.)*35.,36.-age*155.-k%4*14.)
     h.draw_circle(q,2.6*bloom,Color(.53,1.,.61,bloom),true,-1,true)
   var width=font.get_string_size(text,0,-1,25).x
+  anchor.y+=reaction(ev[0],active_fx).y
   var lift=57.
   if ev[0]>=0 and ev[0]<state.foes.size():
    var foe=state.foes[ev[0]]
+   if active_fx!=null and active_fx.id==39 and active_fx.actor.actor and active_fx.has("targets") and is_same(foe,active_fx.targets[0]):
+    anchor.x+=64.
+   if active_fx!=null and active_fx.id==72 and active_fx.victims.has(foe):
+    # Leave the sword path and the opponent's silhouette clear during the flurry.
+    anchor.x-=maxf(104.,width*.5+74.)
    var visible_height=g.artwork(foe.img).get_height()*foe_scale(foe)
    lift=clampf(visible_height-.06*foe_height(foe)+10.,46.,maxf(46.,anchor.y-55.))
   var p=anchor+Vector2(-width*.5,-lift-75*age)
   p.x=clampf(p.x,8.,1272.-width)
   var opacity=1.-smoothstep(.43,NUMBER_END,age)
   var color=Color("aef6ff") if text=="MISS" else (Color("65ff89") if healing else h.GOLD)
+  if spirit:color=Color("65baff")
   # Pack each target's simultaneous numbers vertically, newest below the last.
   p.y=maxf(p.y,columns.get(ev[0],30.))
   columns[ev[0]]=p.y+29

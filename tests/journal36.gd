@@ -20,9 +20,9 @@ func run():
  var total=0
  for step in g.route:
   for item in step[4]:
-   if item[0]!="say" or item[1][2]=="":continue
+   if not item[0] is String or item[0]!="say" or item[1][2]=="":continue
    var face=item[1][2]
-   assert(g.hud.portraits.texture(face)==null,str(face))
+   assert(g.artwork(face)==g.tex(face),str(face))
    assert(g.artwork(face)!=null,str(face))
    total+=1
  print("Portrait lines OK ",total)

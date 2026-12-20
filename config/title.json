@@ -13,13 +13,11 @@
   },
   "videos": {
     "2": "menu4.ogv",
-    "4": "menu6.ogv",
-    "8": "menu11.ogv"
+    "4": "menu6.ogv"
   },
   "additive": [
     2,
     4,
-    8,
     15
   ],
   "origins": [

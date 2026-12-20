@@ -3,16 +3,18 @@ var decor=preload("res://scripts/moon_ornament.gd").new()
 var cfg=JSON.parse_string(FileAccess.get_file_as_string("res://art/battle/layout.json"))
 var atlas
 var early_atlas
-const EARLY_CENTERS=[Vector2(341,280),Vector2(955,280),Vector2(350,884),Vector2(958,893)]
+# Atlas pixels: align eye spacing and chin height with the later costumes.
+const EARLY_CROPS=[Vector3(337,278,225),Vector3(947,283,230),Vector3(350,884,244),Vector3(958,893,244)]
 func early_faces():
  if early_atlas==null:
-  var image=Image.load_from_file("res://art/battle/early_faces.png")
+  var image=preload("res://scripts/hd_image.gd").art("res://art/battle/early_faces.png")
   image.generate_mipmaps()
   early_atlas=ImageTexture.create_from_image(image)
  return early_atlas
 var g
 var b
 var tab="wheel"
+var escape_choice=0
 var angle=0.
 var start_angle=0.
 var turn_time=0.
@@ -76,31 +78,62 @@ func reset(game):
 func t(k):
  return g.texts.text("ring/"+k,k)
 
+var gray_faces={}
+func gray_face(texture):
+ if not gray_faces.has(texture):
+  var image=texture.get_image()
+  image.clear_mipmaps()
+  image.convert(Image.FORMAT_LA8)
+  image.convert(Image.FORMAT_RGBA8)
+  image.generate_mipmaps()
+  gray_faces[texture]=ImageTexture.create_from_image(image)
+ return gray_faces[texture]
+
+const PARTY_CREST={6:"比那名居天子",7:"永江 衣玖",8:"宇佐见 莲子",9:"梅莉",10:"梅莉"}
+const PARTY_FOCUS={6:Vector2(.5,.452),7:Vector2(.5,.46),8:Vector2(.5,.443),9:Vector2(.5,.455),10:Vector2(.5,.455)}
 func face(h,a,pos,r,mini=false):
+ var id=int(a.id)
+ var chapter=PARTY_FOCUS.has(id) and not h.g.hd.is_empty()
  var early=int(a.id) in [1,2] and not h.g.hd.is_empty()
- if not early and atlas==null:
-  var im=Image.load_from_file(cfg.atlas)
+ if not chapter and not early and atlas==null:
+  var im=preload("res://scripts/hd_image.gd").art(cfg.atlas)
   im.generate_mipmaps()
   atlas=ImageTexture.create_from_image(im)
  var col=int(cfg.columns.get(str(int(a.id)),0))
  var texture=early_faces() if early else atlas
+ var guest={6:"htenshi.png",7:"hiku.png",8:"hlianzi.png",9:"hmeili.png",10:"hmeili.png"}.get(int(a.id),"")
+ if chapter:texture=portrait_sheet("renko" if id==8 else "party")
+ elif guest!="":texture=h.g.tex(guest)
  var src=cfg.mini[col] if mini else cfg.faces[col]
  var corners=PackedVector2Array()
  var uv=PackedVector2Array()
  for j in 48:
   var dir=Vector2.from_angle(j*TAU/48.)
   corners.append(pos+dir*r)
-  if early:
-   var center_px=EARLY_CENTERS[col+2*int(mini)]
-   uv.append((center_px+dir*(244. if mini else 264.))/texture.get_size())
+  dir*=.91
+  if chapter and id==8:
+   uv.append(PARTY_FOCUS[id]+dir*.48)
+  elif chapter:
+   var cell=mini(id,9)-6
+   uv.append((Vector2(cell%2,cell/2)+PARTY_FOCUS[id]+dir*.49)*.5)
+  elif guest!="":uv.append(Vector2(.5,.46)+dir*.49)
+  elif early:
+   var crop=EARLY_CROPS[col+2*int(mini)]
+   uv.append((Vector2(crop.x,crop.y)+dir*crop.z)/texture.get_size())
   else:
    uv.append(Vector2((col+src[0]+dir.x*src[2]*.5)/3.,(int(mini)+src[1]+dir.y*src[2]*.5)/2.))
  h.draw_circle(pos,r+2,base)
  var combat=h.g.combat
  var slot=combat.state.team.find_custom(func(unit):return is_same(a,unit))
- var alive=(combat.shown_hp(-1-slot) if slot>=0 else a.hp)>0
- h.draw_polygon(corners,PackedColorArray([Color.WHITE if alive else Color("767582")]),uv,texture)
- h.draw_arc(pos,r,0,TAU,64,gold if alive else Color.GRAY,1.6,true)
+ var hp=combat.shown_hp(-1-slot) if slot>=0 and h.g.mode in ["battle","win","lost"] else a.hp
+ var danger=hp>0 and hp*4<=a.maxhp
+ if hp<=0:texture=gray_face(texture)
+ h.draw_polygon(corners,PackedColorArray([Color.WHITE if hp>0 else Color("ababab")]),uv,texture)
+ if danger:
+  var pulse=.78+.22*sin(h.g.clock*4.)
+  for i in 6:
+   h.draw_arc(pos,r,0,TAU,64,Color(1.,.04,.07,.13*pulse),r*(.14+.07*i),true)
+ h.draw_arc(pos,r,0,TAU,64,Color("ff6859") if danger else (gold if hp>0 else Color.GRAY),1.6,true)
 
 const FOE_HEADS={2:[226,323],10:[656,328],11:[1090,320],22:[1525,301],20:[1957,317]}
 const BEAST_HEADS=["小蜜蜂","蜂后","蝙蝠","毛玉","影牙巨龙","冰霜巨龙","坚甲兽","鲤鱼王","史莱姆","蘑菇","小幽灵","暗影之眼","拟态魔","魔剑"]
@@ -108,18 +141,73 @@ var portraits={}
 
 func portrait_sheet(key):
  if not portraits.has(key):
-  var im=Image.load_from_file("res://art/battle/"+key+"_portraits.png")
+  var im=preload("res://scripts/hd_image.gd").art("res://art/battle/"+key+"_portraits.png")
   if im==null or im.is_empty():return null
   im.generate_mipmaps()
   portraits[key]=ImageTexture.create_from_image(im)
  return portraits[key]
 
+# The two students share a sprite filename but have different portraits.
+const HEAD_CROPS=[Vector3(268,263,241),Vector3(642,646,590),Vector3(1280,258,250),Vector3(290,789,214),Vector3(794,789,220)]
+func battle_head(a):
+ match a.img:
+  "b妖梦.png":return 0
+  "b幽幽子.png":return 1
+  "b黑衣人1.png":return 2
+  "b剑道馆弟子1.png":return {10:3,11:4}.get(int(a.id),-1)
+ return -1
+
+func head_uv(index,v,tex):
+ var region=HEAD_CROPS[index]
+ return (Vector2(region.x,region.y)+v*region.z)/tex.get_size()
+
+const ENEMY_RADIUS=.95
+const ONI_HEADS={"b萃香.png":Vector2(420,423),"b小萃香.png":Vector2(420,423),"b勇仪.png":Vector2(1297,423)}
+# Pre-filter the two faces for the small HUD circles, which use nearest sampling.
+func oni_sheet(radius):
+ var side=112 if radius<=48 else 224
+ var key="oni_"+str(side)
+ if not portraits.has(key):
+  var im=preload("res://scripts/hd_image.gd").art("res://art/battle/oni_portraits.png")
+  im.fix_alpha_edges()
+  im.resize(side*2,side,Image.INTERPOLATE_LANCZOS)
+  im.generate_mipmaps()
+  portraits[key]=ImageTexture.create_from_image(im)
+ return portraits[key]
+const VISITOR_FACE=["",390,315,251]
 func enemy_face(h,a,p,r,mini):
  var crops=cfg.enemy_faces.get(a.img)
  var crop
  var tex
  var id=int(a.get("id",0))
- if crops==null and not g.hd.is_empty():
+ var head=battle_head(a) if not g.hd.is_empty() else -1
+ var oni=not g.hd.is_empty() and a.img in ONI_HEADS
+ if a.img=="bS娘.png" and not g.hd.is_empty():
+  tex=g.visitors.get_art("hVisitorS.png")
+  crop=VISITOR_FACE
+ elif a.img=="b小蛇.png" and not g.hd.is_empty():
+  tex=g.field_art.picture("viper")
+  crop=["",768,201,117]
+ elif a.img=="b蝎子.png" and not g.hd.is_empty():
+  tex=g.artwork(a.img)
+  crop=["",tex.get_width()*.54,tex.get_height()*.59,tex.get_width()*.50]
+ elif oni:
+  tex=oni_sheet(r*h.get_global_transform_with_canvas().x.length())
+  var scale=tex.get_height()/887.
+  var focus=ONI_HEADS[a.img]*scale
+  crop=["",focus.x,focus.y,414*scale]
+ elif not g.hd.is_empty() and b.poses.CH2.has(a.img):
+  tex=g.artwork(a.img)
+  var focus={"b鬼神大.png":Vector3(.64,.255,.216),
+   "b魔兽哥斯拉.png":Vector3(.75,.3,.225),"b遗迹恶魔.png":Vector3(.77,.32,.216)}.get(a.img,Vector3(.61,.247,.26))
+  var radius=minf(tex.get_width()*.48,tex.get_height()*focus.z)
+  crop=["",tex.get_width()*focus.x,tex.get_height()*focus.y,radius]
+ elif head>=0:
+  tex=portrait_sheet("yuyuko" if head==1 else "dojo")
+ elif id in [2,27] and not g.hd.is_empty():
+  tex=portrait_sheet("foe")
+  crop=["",226,323,249]
+ elif crops==null and not g.hd.is_empty():
   if FOE_HEADS.has(id):
    tex=portrait_sheet("foe")
    crop=["",FOE_HEADS[id][0],FOE_HEADS[id][1],209]
@@ -138,15 +226,20 @@ func enemy_face(h,a,p,r,mini):
    crop=[a.img,sz.x*.53,sz.y*.46,minf(sz.x,sz.y)*.48]
   elif not mini and cfg.monster_crops.has(a.img):
    crop=[a.img]+cfg.monster_crops[a.img]
-  else:return false
+  else:
+   tex=g.artwork(a.img)
+   if tex==null:return false
+   var span=tex.get_size()
+   crop=[a.img,span.x*.5,span.y*.45,minf(span.x,span.y)*.45]
   tex=g.artwork(crop[0]) if crops==null else g.tex(crop[0])
  var points=PackedVector2Array()
  var uv=PackedVector2Array()
  for j in 48:
   var v=Vector2.from_angle(j*TAU/48.)
   points.append(p+v*r)
-  uv.append((Vector2(crop[1],crop[2])+v*crop[3])/tex.get_size())
- h.draw_circle(p,r,base if crops!=null else Color("726686"))
+  v*=ENEMY_RADIUS
+  uv.append(head_uv(head,v,tex) if head>=0 else (Vector2(crop[1],crop[2])+v*crop[3])/tex.get_size())
+ h.draw_circle(p,r+2 if mini else r,base if crops!=null or oni else Color("726686"))
  h.draw_polygon(points,PackedColorArray([Color.WHITE]),uv,tex)
  h.draw_arc(p,r,0,TAU,48,Color("ffb6b9") if mini else gold,1.6,true)
  return true
@@ -166,7 +259,7 @@ func label(h,text,x,y,width,size,color):
  h.draw_string(heavy,Vector2(x,y),text,0,width,size,color)
 
 func displayed_marks(i):
- var keys=marks.visible_keys(b.state.team[i],b.db)
+ var keys=marks.visible_keys(b.shown_unit(-1-i),b.db)
  if b.shown_hp(-1-i)>0:keys.erase("1")
  return keys
 
@@ -176,29 +269,39 @@ func badge(h,i):
  var s=b.state
  var a=s.team[i]
  var active=not busy() and i==s.who and g.mode=="battle" and g.events.scene==""
- var x=1018 if active else 1030
+ var x=1006 if active else 1016
  var y=16+i*78
  for j in i:
   if not displayed_marks(j).is_empty():y+=25
  var hp=b.shown_hp(-1-i)
+ var shown=b.shown_unit(-1-i)
  var kind=int(cfg.columns.get(str(int(a.id)),0))
  var silk=cfg.silks[kind]
  var keys=displayed_marks(i)
  decor.sash(h,x,y,68 if keys.is_empty() else 93,silk,active)
- var p=Vector2(1222,y+34)
+ var p=Vector2(x+34,y+34)
  face(h,a,p,30)
- var color=Color("fff7d6")
- label(h,g.texts.unit(a),x+12,y+18,97,16,color)
- var tag=t("ko") if hp<=0 else (t("cast") if a.has("casting") else (t("guard") if a.guard else (t("active") if active else "")))
- label(h,tag,1133,y+19,52,13,color)
+ var left=x+73
+ var edge=1244
+ var color=Color("fff1bf") if active else Color("fff6e2")
+ label(h,g.texts.unit(a),left,y+17,111,16,color)
+ var pose=b.stance(a,hp,i)
+ var tag=t("ko") if hp<=0 else (t("cast") if pose==1 else (t("guard") if pose==2 else (t("active") if active else "")))
+ h.draw_string(bold_font(h),Vector2(edge-51,y+17),tag,2,51,13,Color("ffda82"))
  for j in 2:
-  var value=hp if j==0 else a.sp
-  var cap=a.maxhp if j==0 else a.maxsp
-  var tint=Color("bc3536") if j==0 else Color("16657c")
-  label(h,t("health" if j==0 else "spirit"),x+13,y+37+j*20,30,13,tint)
-  label(h,"%d / %d"%[value,cap],x+44,y+37+j*20,109,14,Color("261e22"))
-  decor.bar(h,x+13,y+42+j*20,1168-x,value,cap,Color("ff6670") if j==0 else Color("4ed5ef"))
- marks.row(h,keys,Vector2(x+22,y+79),7,a,b.db,bold_font(h))
+  var value=hp if j==0 else shown.sp
+  var cap=shown.maxhp if j==0 else shown.maxsp
+  var warning=j==0 and value*4<=cap
+  var tint=Color("ffad95") if j==0 else Color("8fe3ff")
+  var baseline=y+35+j*21
+  label(h,t("health" if j==0 else "spirit"),left,baseline,32,13,tint)
+  var suffix=" / %d"%cap
+  var width=heavy.get_string_size(suffix,0,-1,12).x
+  h.draw_string(heavy,Vector2(edge-width,baseline),suffix,0,-1,12,Color("c2cde1"))
+  h.draw_string(heavy,Vector2(left+34,baseline),str(int(value)),2,edge-width-left-34,15,Color("ff7767") if warning else Color.WHITE)
+  var fill=Color("ff4a3f") if warning else (Color("ff796c") if j==0 else Color("5bceef"))
+  decor.vital_bar(h,Vector2(left,baseline+5),edge-left,value,cap,fill)
+ marks.row(h,keys,Vector2(left+9,y+79),7,shown,b.db,bold_font(h))
 
  h.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
@@ -206,10 +309,15 @@ func fraction(a):
  if a.has("casting"):return clampf(float(a.rt)/maxf(1,a.rtp),0.,1.)
  return clampf(float(a.at)/maxf(1,b.state.maxat),0.,1.)
 
+func phoenix_cast(a):
+ if not a.actor or int(a.id) not in [1,3] or not a.has("casting") or a.casting.has("pair"):return false
+ var index=int(a.casting.get("command",0))-1
+ return index>=0 and index<a.skills.size() and int(a.skills[index])==1
+
 func snapshot():
  var row=[]
  for a in b.state.team+b.state.foes:
-  row.append([fraction(a),a.has("casting"),a.hp>0,a.guard,int(a.get("combo_ticks",0)) if a.hp>0 else 0])
+  row.append([fraction(a),a.has("casting"),a.hp>0,a.guard,int(a.get("combo_ticks",0)) if a.hp>0 else 0,phoenix_cast(a),int(a.get("casting",{}).get("skill_id",0))])
  return row
 
 func push(row):
@@ -236,11 +344,12 @@ func progress(i):
  var step=steps[0]
  return lerpf(step[0][i][0],step[1][i][0],duration/step[2])
 
-func tick(dt):
+func tick(dt,step_time=-1.):
  warning_left=maxf(0.,warning_left-dt/Engine.time_scale)
  turn_time=minf(cfg.turn_seconds,turn_time+dt/Engine.time_scale)
  angle=lerp_angle(start_angle,-CLOCKWISE.find(selected)*TAU/5.,smoothstep(0.,cfg.turn_seconds,turn_time))
  if tab=="status" or g.events.scene!="":return
+ if step_time>=0.:dt=step_time
  while not steps.is_empty() and dt>0.:
   var step=steps[0]
   var used=minf(dt,step[2]-duration)
@@ -256,8 +365,9 @@ func tick(dt):
 
 func combo_remaining():
  var s=b.state
- var e=s.foes[s.target]
- if steps.is_empty():return int(e.get("combo_ticks",0)) if e.hp>0 else 0
+ var e=b.shown_unit(int(s.target))
+ if b.shown_hp(int(s.target))<=0:return 0
+ if steps.is_empty():return int(e.get("combo_ticks",0))
  var step=steps[0]
  var i=s.team.size()+int(s.target)
  var start=step[0][i][4]
@@ -265,27 +375,31 @@ func combo_remaining():
  if end>=start:return start
  return maxi(end,start-floori(duration*cfg.at_fps))
 
+func display_row(source):
+ # Never mutate queued AT snapshots. A lethal hit and a revival both change
+ # token visibility on their contact frame, even when the AT bar is stationary.
+ var row=[]
+ for i in source.size():
+  var slot=-1-i if i<b.state.team.size() else i-b.state.team.size()
+  var token_state=source[i].duplicate()
+  token_state[2]=b.shown_hp(slot)>0
+  row.append(token_state)
+ return row
+
 func rail(h):
  var s=b.state
  var left=304.
  var span=661.
- for side in [-1,1]:
-  var vine=PackedVector2Array()
-  for j in 289:
-   var u=j/24.
-   vine.append(Vector2(left+span*u/12.,662+side*(17.+10.*cos(u*TAU))*sin(PI*u/12.)))
-  h.draw_polyline(vine,Color("230e2866"),4,true)
-  h.draw_polyline(vine,Color(gold,.8),1.25,true)
-  var end=Vector2(left-36 if side<0 else left+span+36,662)
-  h.skin.star(end.x+side*16,end.y,4,gold)
+ var y0=662
+ decor.rail_back(h,Vector2(left,y0),span)
  h.draw_set_transform(Vector2(0,cfg.fan_offset),0,Vector2.ONE)
  decor.fan(h)
- label(h,g.texts.ui("round_label",{"number":int(s.round_no)}),101,589,96,18,Color("892c25"))
- label(h,g.texts.ui("moves_left",{"count":maxi(0,b.round_size()-s.moves)}),65,612,150,14,Color("312021"))
+ var turn=b.displayed_turn()
+ label(h,g.texts.ui("round_label",{"number":int(turn[1])}),101,589,96,18,Color("892c25"))
+ label(h,g.texts.ui("moves_left",{"count":int(turn[2])}),65,612,150,14,Color("312021"))
  var e=s.foes[s.target]
- label(h,g.texts.ui("combo_left",{"ticks":combo_remaining()}),78,634,125,14,Color("55302b"))
+ label(h,g.texts.ui("combo_left",{"ticks":int(combo_remaining())}),78,634,125,14,Color("55302b"))
  h.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
- var y0=662
  for i in 13:
   var p=Vector2(left+span*i/12.,y0)
   var phase=(1.+cos(i*TAU/12.))*.5
@@ -295,7 +409,9 @@ func rail(h):
    h.draw_line(p,end,Color(gold,.68),1.4,true)
    h.skin.star(p.x+span/24.,p.y,3,gold)
   h.draw_circle(p,r+2,Color("1d1022"))
-  if i!=6:
+  if i==12:
+   decor.rail_seal(h,p)
+  elif i!=6:
    var points=PackedVector2Array()
    for j in 33:
     var a=j*PI/32.
@@ -309,45 +425,47 @@ func rail(h):
   h.draw_arc(p,r,0,TAU,48,gold,1.5,true)
   h.skin.star(p.x,p.y-20,3,gold)
  var members=s.team+s.foes
- var row=snapshot() if steps.is_empty() else steps[0][1]
- var positions=layout(row,members,left,span)
- var from_positions=positions if steps.is_empty() else layout(steps[0][0],members,left,span)
+ var row=display_row(snapshot() if steps.is_empty() else steps[0][1])
+ var positions=layout(row,left,span)
+ var from_positions=positions if steps.is_empty() else layout(display_row(steps[0][0]),left,span)
  var f=1. if steps.is_empty() else duration/steps[0][2]
  for i in positions:
   var pos=from_positions.get(i,positions[i]).lerp(positions[i],f)
   token(h,members[i],pos,row[i][1],g.mode=="battle" and not busy() and i==s.who)
 
-func layout(row,members,left,span):
+const TOKEN_RADIUS=21.
+const TOKEN_SPACE=TOKEN_RADIUS+2.
+
+func layout(row,left,span):
  var result={}
  # Keep AT order even when several tokens share a phase.
  for casting in [false,true]:
   var ids=range(row.size()).filter(func(i):return row[i][2] and bool(row[i][1])==casting)
   ids.sort_custom(func(i,j):return row[i][0]>row[j][0])
   var tracks=[]
-  var edge=left+span+23.
+  var edge=left+span+TOKEN_SPACE
   for i in ids:
-   var radius=23 if members[i].actor else 18
-   var x=minf(edge-radius,left+span*row[i][0])
+   var x=minf(edge-TOKEN_SPACE,left+span*row[i][0])
    tracks.append(x)
-   edge=x-radius
-  edge=left-23.
+   edge=x-TOKEN_SPACE
+  edge=left-TOKEN_SPACE
   for j in range(ids.size()-1,-1,-1):
    var i=ids[j]
-   var radius=23 if members[i].actor else 18
-   var x=maxf(edge+radius,tracks[j])
-   edge=x+radius
+   var x=maxf(edge+TOKEN_SPACE,tracks[j])
+   edge=x+TOKEN_SPACE
    result[i]=Vector2(x,610 if casting else 662)
  return result
 
 func token(h,a,pos,casting,active):
-  var radius=21 if a.actor else 13
+  var radius=TOKEN_RADIUS
   if a.actor:
    if active and not casting:h.skin.glow(pos.x,pos.y,28,gold)
-   face(h,a,pos,radius,true)
-  elif not enemy_face(h,a,pos,17,true):
-   h.draw_circle(pos,14,Color("7e294c"))
-   h.draw_arc(pos,14,0,TAU,36,Color("ff9ea1"),1.3,true)
-   h.art(a.img,pos.x-17,pos.y-19,34,34)
+   face(h,a,pos,radius)
+  elif not enemy_face(h,a,pos,radius,true):
+   h.draw_circle(pos,TOKEN_SPACE,base)
+   h.draw_circle(pos,radius,Color("7e294c"))
+   h.draw_arc(pos,radius,0,TAU,48,Color("ffb6b9"),1.6,true)
+   h.art(a.img,pos.x-radius,pos.y-radius,2*radius,2*radius)
   if casting:
    h.draw_arc(pos,radius+2,0,TAU,36,violet,2,true)
 
@@ -357,10 +475,10 @@ func node(i):
 func crest(h,a):
  var r=cfg.radius*0.45
  var col=int(cfg.columns.get(str(int(a.id)),-1))
- if col<0:
+ if col<0 and not PARTY_CREST.has(int(a.id)):
   face(h,a,center,r)
   return
- var tex=g.tex(cfg.kamon[col])
+ var tex=g.tex("kamon_"+PARTY_CREST[int(a.id)]+".png" if col<0 else cfg.kamon[col])
  h.draw_texture_rect_region(tex,Rect2(center-Vector2.ONE*r,Vector2.ONE*r*2),Rect2(0,1,128,130))
 
 func wheel(h):
@@ -371,7 +489,7 @@ func wheel(h):
 func spell_ids():
  var a=b.state.team[b.state.who]
  var ids=range(1,a.skills.size()+1)
- if b.state.who==0 and b.level()>=2:ids.append(a.skills.size()+4)
+ if b.knows_spark(a):ids.append(a.skills.size()+4)
  return ids
 
 func menu_area(items,detailed):
@@ -399,6 +517,7 @@ func menu(h):
   var name=""
   var tail=""
   var icon=""
+  var low_spirit=false
   if items:
    name=g.texts.product(entry[0])
    tail="× %d"%entry[1]
@@ -413,8 +532,9 @@ func menu(h):
     name=g.texts.skill(number,skill.name)
     amount=b.cost(skill,actor)
    icon=g.kit.rules.skill_icons[str(number)]
+   low_spirit=actor.sp<amount
    tail=t("cost")%int(amount)
-  h.moon.row(x+11,248+(j-first)*43,w-22,name,j==idx,tail,icon,39,heavy,not items)
+  h.moon.row(x+11,248+(j-first)*43,w-22,name,j==idx,tail,icon,39,heavy,not items,low_spirit)
  var desc=""
  if items:desc=g.texts.product(rows[idx][0],"description")
  elif g.sel>0 and g.sel<=actor.skills.size():
@@ -451,6 +571,25 @@ func target_tip(index):
  var height=b.foe_height(b.state.foes[index])
  return foot-Vector2(0,minf(foot.y-132.,height*.89+9+sin(b.elapsed*7)*3))
 
+func escape_button(i):
+ return Rect2(463+186*i,372,168,46)
+
+func escape_dialog(h):
+ h.box(0,0,1280,720,Color("080e1c99"))
+ decor.panel(h,428,278,424,164,true)
+ h.skin.moon(489,322,15)
+ h.draw_string(h.serif,Vector2(512,331),t("confirm")+"？",HORIZONTAL_ALIGNMENT_CENTER,256,25,gold)
+ h.rule(463,350,354)
+ for i in 2:
+  var rect=escape_button(i)
+  var active=escape_choice==i
+  if active:
+   h.skin.ribbon(rect.position.x,rect.position.y,rect.size.x,rect.size.y,h.skin.red,true)
+  else:
+   h.skin.frame(rect.position.x,rect.position.y,rect.size.x,rect.size.y,h.skin.jade,8)
+  var caption=t("escape") if i==0 else g.texts.ui("pause_cancel")
+  h.draw_string(h.font,rect.position+Vector2(0,30),caption,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,19,h.PAPER)
+
 func draw(h):
  var s=b.state
  rail(h)
@@ -475,26 +614,24 @@ func draw(h):
   h.draw_colored_polygon(PackedVector2Array([tip+Vector2(0,-4),tip+Vector2(-8,-15),tip+Vector2(8,-15)]),Color("bd283e"))
   return
  wheel(h)
+ if tab=="escape":
+  escape_dialog(h)
+  return
  if s.troop in [1,2] and tab=="wheel" and g.events.scene=="" and not g.speed_label.visible:
-  h.moon.plate(429,84,422,40)
-  h.draw_string(h.font,Vector2(429,111),g.texts.ui("teach_speed"),1,422,19,h.GOLD)
- var target=s.foes[s.target]
- var scope=b.selected_scope()
- if b.pouch:target=s.team[b.recipient]
- elif tab=="spell" and scope in [3,5]:target=s.team[b.ally_slot(scope)]
- elif tab=="spell" and (scope==7 or g.sel>s.team[s.who].skills.size()):target=s.team[s.who]
- elif tab=="wheel" and selected==1:target=s.team[s.who]
+  var hint=g.texts.ui("teach_status" if s.troop==1 else "teach_speed")
+  var width=ceilf(h.font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+52.
+  var left=640.-width*.5
+  h.moon.plate(left,84,width,40)
+  h.draw_string(h.font,Vector2(left,111),hint,HORIZONTAL_ALIGNMENT_CENTER,width,19,h.GOLD)
  if tab in ["bag","spell"]:
   menu(h)
-  var label=g.texts.unit(target)
-  if tab=="spell" and scope in [2,4,6]:label=g.kit.text("scope"+str(scope))
-  h.moon.fit(label,96 if tab=="spell" and g.platform.skill_details else 555,236,150,16)
+  if tab=="bag":h.moon.fit(g.texts.unit(s.team[b.recipient] if b.pouch else s.foes[s.target]),555,236,150,16)
   for key in ["spark_blocked","spark_full","empty","silence","target_invalid"]:
    if g.logtext==g.texts.text("log/"+key):
     h.moon.fit(g.logtext,490,548,315,17,gold)
     break
- if selected==4 and (tab=="escape" or not g.events.can_escape()):
-  h.moon.fit(t("confirm" if tab=="escape" else "locked"),center.x-233,center.y-39,144,18,gold)
+ if selected==4 and not g.events.can_escape():
+  h.moon.fit(t("locked"),center.x-233,center.y-39,144,18,gold)
  if tab=="status":status(h)
 func back():
  warning_left=0.
@@ -521,7 +658,9 @@ func choose(i):
    g.key(KEY_I)
    tab="bag"
   4:
-   if g.events.can_escape():tab="escape"
+   if g.events.can_escape():
+    escape_choice=0
+    tab="escape"
    else:g.effect("buzzer_se")
 
 func begin_target():
@@ -540,10 +679,21 @@ func commit_action():
  else:tab="spell"
 
 func input(k):
- if k in [KEY_F5,KEY_F9,KEY_F11,KEY_F8,KEY_EQUAL,KEY_PLUS,KEY_MINUS,KEY_KP_ADD,KEY_KP_SUBTRACT]:return false
+ if k in [KEY_F5,KEY_F9,KEY_F11,KEY_F6,KEY_F8,KEY_EQUAL,KEY_PLUS,KEY_MINUS,KEY_KP_ADD,KEY_KP_SUBTRACT]:return false
  if busy():return true
  var ok=k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_Z,KEY_E]
  var delta=int(k in [KEY_DOWN,KEY_RIGHT,KEY_S,KEY_D])-int(k in [KEY_UP,KEY_LEFT,KEY_W,KEY_A])
+ if tab=="escape":
+  if delta:
+   escape_choice=1-escape_choice
+   g.effect("cursor_se")
+  elif k==KEY_ESCAPE or (ok and escape_choice==1):
+   back()
+   g.effect("cancel_se")
+  elif ok:
+   back()
+   b.begin_escape()
+  return true
  if tab=="recipient":
   if k==KEY_ESCAPE:
    tab="bag"
@@ -595,11 +745,6 @@ func input(k):
  if tab=="wheel":
   if delta:selected=CLOCKWISE[posmod(CLOCKWISE.find(selected)+delta,5)]
   if ok:choose(selected)
- elif tab=="escape":
-  if ok and g.events.can_escape():
-   back()
-   g.key(KEY_ESCAPE)
-  elif delta:back()
  else:
   var items=tab=="bag"
   var rows=b.remedies() if items else spell_ids()
@@ -627,6 +772,13 @@ func input(k):
 
 func click(pos):
  if busy():return
+ if tab=="escape":
+  for i in 2:
+   if escape_button(i).has_point(pos):
+    escape_choice=i
+    input(KEY_ENTER)
+    break
+  return
  if tab=="recipient":
   for i in b.state.team.size():
    var rect=b.party_rect(i)
@@ -667,8 +819,7 @@ func click(pos):
   return
  for i in 5:
   if pos.distance_to(node(i))<=cfg.radius*(48 if selected==i else 40)/108.:
-   if i==4 and tab=="escape":input(KEY_ENTER)
-   else:choose(i)
+   choose(i)
    return
 
 const Stats=preload("res://scripts/formula.gd")
@@ -680,7 +831,7 @@ func detail_rows(actor,sk,party=null):
  var ratio=sum/(10.*maxi(1,sk.hits.size()))
  if power!=0 and not is_equal_approx(ratio,1.):rows.append([t("boost"),t("ratio")%ratio])
  var total=Stats.skill_accuracy(actor,sk,Stats.accuracy_value(actor,b.db.states))
- var hit="%d / %.2f"%[sk.hit,total]
+ var hit="%d / %d"%[sk.hit,roundi(total)]
  if Stats.has_id(sk.element_set,b.db.ignore_evade):hit=t("sure")
  elif actor.effects.has("28"):hit=t("absolute")
  var cast=b.ai.cast_cost(actor,sk,b.state.team if party==null else party)
@@ -750,7 +901,11 @@ func results(h,sheet,age):
   var tex=g.party[i].get_child(1).texture
   var actor=b.state.team[i]
   var region=b.trial_region(actor)
-  if region.has_area():tex=b.costume_sheet(actor)
+  if region.has_area() and int(actor.id) in [3,4,5]:
+   var frame=b.drawings.frame(int(actor.id),0,69.)
+   tex=frame[0]
+   region=frame[4]
+  elif region.has_area():tex=b.costume_sheet(actor)
   else:region=Rect2(Vector2.ZERO,tex.get_size()/4.)
   var size=region.size*(69./region.size.y)
   h.draw_texture_rect_region(tex,Rect2(Vector2(267-size.x*.5,y-4),size),region)

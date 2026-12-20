@@ -6,6 +6,7 @@ var menu_art=JSON.parse_string(FileAccess.get_file_as_string("res://config/menu_
 var goods={}
 var placeholders=RegEx.new()
 func _init():
+ commands.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/chapter_line_ids.json")))
  placeholders.compile("[{][a-zA-Z_0-9]+[}]")
  var catalog=JSON.parse_string(FileAccess.get_file_as_string("res://scripts/save_catalog.json"))
  for key in catalog:
@@ -96,18 +97,20 @@ func book_id(event,index):
  return "story/"+event+"/"+str(int(ids[index])) if index>=0 and index<ids.size() else ""
 func line_id(event,seq,index):
  if index<0 or index>=seq.size():return ""
- if not lookups.has(event):
+ # A revisit may use a different instruction stream for the same original event.
+ var cache_key=event+"/"+str(seq.size())
+ if not lookups.has(cache_key):
   var keys=[]
   var n=0
   for row in seq:
    var key=""
-   if row[0]=="say":
+   if row[0] is String and row[0]=="say":
     key=book_id(event,n)
     n+=1
-   elif row[0]=="pick":key="story/"+event+"/"+str(int(row[2]))
+   elif row[0] is String and row[0]=="pick":key="story/"+event+"/"+str(int(row[2]))
    keys.append(key)
-  lookups[event]=keys
- return lookups[event][index] if index<lookups[event].size() else ""
+  lookups[cache_key]=keys
+ return lookups[cache_key][index] if index<lookups[cache_key].size() else ""
 
 func label(canvas,font,value,box,size,ink,outline=Color.TRANSPARENT):
  while size>10 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x>box.size.x:size-=1

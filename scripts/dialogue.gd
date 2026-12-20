@@ -20,6 +20,8 @@ var times=[]
 var styles=JSON.parse_string(FileAccess.get_file_as_string("res://assets/line_colors.json"))
 var inks={}
 var color_code=RegEx.create_from_string(r"\\[cC]\[([0-7])\]")
+var stray_slash=RegEx.create_from_string(r"\\(?![cC]\[[0-7]\])")
+var old_color=RegEx.create_from_string(r"[cC]\[[0-7]\]")
 func format_line(key,text,palette):
  inks.clear()
  var row=styles.get(key)
@@ -51,20 +53,25 @@ func sync(g):
    elif g.source=="book" and g.back=="field":key=g.kit.review_key(g.reading_event,g.line_no)
    else:key=g.texts.book_id(g.reading_event,g.line_no)
    id+=key
-   text=r[1].replace("\\","").trim_suffix("t")
+   text=stray_slash.sub(r[1],"",true).trim_suffix("t")
   "battle","win","lost":
    if g.events.scene!="":
     var row=g.events.db.dialogue[g.events.scene][g.events.line]
     if row[0]=="line":
      id=str([g.events.scene,g.events.line])
      key="battle/"+g.events.scene+"/"+str(g.events.line)
-     text=row[2].replace("\\","")
+     text=stray_slash.sub(row[2],"",true)
   "bag":
    var f=g.combat.state.get("book_flow",{})
    if f.has("prompt"):
     id="book"+str(f.prompt.at)
     key="book/"+str(int(f.prompt.at))
     text="".join(f.prompt.lines.slice(1))
+  "chapter_card":
+   if not g.chapter.verse.is_empty():
+    id="voice"+g.chapter.flow.key+"/"+str(g.chapter.flow.voice)
+    text=g.chapter.verse
+    points=g.chapter.cue.points
   "intro":
    var intro=g.intro
    if intro.page>=0:
@@ -73,6 +80,8 @@ func sync(g):
     text=intro.script_data[1][intro.page]
     points=intro.cue.points
  if key!="":text=g.texts.text(key,text)
+ if g.mode=="read" and g.town.service=="seated" and g.town.table_line==27:
+  text="品尝了全部料理，学会了 %d 份新配方！"%g.sys.meal_learned if g.sys.meal_learned else "品尝了全部料理，恢复了体力与灵力。"
  if token!=id or raw_text!=text:
   if g.mode=="talk":g.kit.remember(g.route[g.stage][5],key)
   elif g.mode=="read" and g.source=="field":g.kit.remember(g.reading_event,key)
@@ -87,7 +96,7 @@ func sync(g):
   times=[]
   for i in text.length():
    times.append(i*step if points.is_empty() else points[mini(points.size()-1,int(i*points.size()/float(text.length())))]/float(g.intro.script_data[2].fps))
- if not points.is_empty():elapsed=g.intro.timer
+ if not points.is_empty():elapsed=g.chapter.verse_time if g.mode=="chapter_card" else g.intro.timer
 func tick(g,dt):
  sync(g)
  if not token.begins_with("voice"):elapsed+=dt

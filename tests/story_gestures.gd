@@ -123,7 +123,8 @@ func run():
  g.player_key(KEY_F)
  assert(g.field_menu.page=="archive")
  g.open_section(8)
- assert(g.sys.rows().is_empty())
+ # The bestiary reserves every slot and masks undiscovered names.
+ assert(not g.sys.rows().is_empty() and g.sys.rows().all(func(name):return name=="？？？"))
  g.mode="field"
  g.open_section(10)
  assert(g.entries().is_empty())

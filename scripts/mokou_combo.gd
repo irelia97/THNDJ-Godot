@@ -11,7 +11,7 @@ const LAND=7
 var texture
 # Ordinary attack: a step-in straight, low driving blow, then a rising hook.
 # The time origin is the first contact, in 40 Hz ticks.
-func attack(obj,actor,home,target,t,first,end):
+func attack(_actions,obj,actor,home,target,t,first,end):
  var origin=Vector2(home.get_center().x,home.end.y-5)
  var foot=origin
  var pose=READY
@@ -37,12 +37,16 @@ func attack(obj,actor,home,target,t,first,end):
   var p=smoothstep(.05,.88,u)
   foot=(target+Vector2(45,-16)).lerp(origin,p)
   foot.y-=sin(p*PI)*27.
-  pose=KNEE if u<.57 else LOAD if u<.74 else LAND if u<.9 else READY
+  pose=KNEE if u<.32 else DASH if u<.55 else LOAD if u<.74 else LAND if u<.9 else READY
  draw_pose(obj,actor,home,foot,pose,false)
+ if t>=15.:
+  var retreat=clampf((t-15.)/maxf(1.,end-15.),0.,1.)
+  obj.rotation=.15*sin(TAU*retreat)
+  obj.position=foot+(obj.position-foot).rotated(obj.rotation)
 
 func draw_pose(obj,actor,home,foot,pose,right):
  if texture==null:
-  var image=Image.load_from_file("res://art/battle/mokou_combo.png")
+  var image=preload("res://scripts/hd_image.gd").art("res://art/battle/mokou_combo.png")
   image.generate_mipmaps()
   texture=ImageTexture.create_from_image(image)
  var row=int(pose/4)+(0 if int(actor.id)==1 else 2)

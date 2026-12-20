@@ -7,7 +7,7 @@ var font=SystemFont.new()
 var serif=SystemFont.new()
 const GOLD=Color("f2cd85")
 const PAPER=Color("fff6dc")
-const DIM=Color("a7c4c4")
+const DIM=Color("b8cfd9")
 const INK=Color("0c1925ef")
 const RED=Color("b64135")
 func _ready():
@@ -19,9 +19,19 @@ func box(x,y,w,h,c=INK):
  draw_rect(Rect2(x,y,w,h),c)
 func rule(x,y,w):
  box(x,y,w,1,Color(GOLD,.58))
-func art(n,x,y,w,h,alpha=1.):
+var gray_icons={}
+func art(n,x,y,w,h,alpha=1.,gray=false):
  if not n:return
  var t=g.artwork(n)
+ if gray:
+  if not gray_icons.has(t):
+   var image=t.get_image()
+   image.convert(Image.FORMAT_LA8)
+   image.convert(Image.FORMAT_RGBA8)
+   var icon=ImageTexture.create_from_image(image)
+   icon.set_size_override(t.get_size())
+   gray_icons[t]=icon
+  t=gray_icons[t]
  var size=t.get_size()
  var q=size*min(w/size.x,h/size.y)
  draw_texture_rect(t,Rect2(Vector2(x+(w-q.x)/2,y+h-q.y),q),false,Color(1,1,1,alpha))
@@ -57,19 +67,82 @@ func field_lights(t):
    draw_circle(pos,5,Color(b,.08))
    draw_circle(pos,1+posmod(phase,2),b)
 
+var drew_minimap=false
 func _draw():
+ drew_minimap=false
+ if g.mode in ["files","difficulty"]:
+  skin.bind(self)
+  moon.bind(self)
+  if g.mode=="files":g.slots.draw(self)
+  else:g.difficulty.draw(self)
+  return
  scene_draw()
  if g.backlog.visible:g.backlog.draw(self,g)
+ elif achievement_visible():draw_achievement()
+ if g.mode=="win" and Time.get_ticks_msec()<g.test_hint_until:
+  draw_set_transform_matrix(Transform2D.IDENTITY)
+  box(18,76,154,29)
+  txt(27,96,"F1  敌人已清除",16,GOLD)
+
+# Notifications belong to this play session. Restoring titles never queues them.
+var achievements=[]
+var achievement_age=0.
+const CARD_READY=1.78
+
+func clear_achievements():
+ achievements.clear()
+ achievement_age=0.
+
+func achievement_visible():
+ if achievements.is_empty() or g.backlog.visible or g.on_title():return false
+ if g.cut.active or g.cinema.active or g.mirror.visible or g.mode in ["pause","intro","reveal","files","crossing","chapter_card"]:return false
+ if g.mode=="win" and g.combat.elapsed<g.combat.result_start:return false
+ if g.mode in ["field","read","talk","pick"] and g.until>g.clock:return false
+ return true
+
+func tick_achievements(seconds):
+ if not achievement_visible():return false
+ if achievement_age==0.:
+  g.stop_repeat()
+  g.effect("achievement")
+ achievement_age=minf(CARD_READY,achievement_age+maxf(.00001,seconds))
+ queue_redraw()
+ return true
+
+func achievement_input(k):
+ if not achievement_visible():return false
+ g.stop_repeat()
+ if k in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] and achievement_age>=CARD_READY:
+  achievements.pop_front()
+  achievement_age=0.
+  queue_redraw()
+ return true
+
+var awards=preload("res://scripts/awards.gd").new()
+func draw_achievement():
+ draw_set_transform_matrix(Transform2D.IDENTITY)
+ awards.popup(self,str(achievements.front()),achievement_age)
 
 func scene_draw():
  skin.bind(self)
  moon.bind(self)
  var t=g.clock
  var mode=g.mode
+ if mode=="chapter_card" and g.chapter.narrating:
+  g.intro.draw_hint(self)
+  return
+ if g.map_id==24 and g.world.visible:g.dojo_fire.draw(self,g)
+ if mode=="chronicle":
+  g.chronicle.draw(self)
+  return
  if mode=="pause":
   g.field_menu.draw(self,g)
   return
  if mode not in ["talk","pick","reveal"]:skin.hint_start=-1
+ if mode=="mirror_confirm":
+  var place=g.interlude.DESTINATIONS[g.interlude.pending_mirror]
+  skin.choices(["前往","取消"],g.sel,"mirror_confirm",false,"是否前往%s？"%place)
+  return
  if mode=="bed_choice":
   skin.choices(g.bed.choices,g.sel,g.bed.key)
   return
@@ -80,7 +153,11 @@ func scene_draw():
    box(380+i*272,355,245,62,RED if i==g.sel else INK)
    txt(481+i*272,395,g.texts.ui("eye_yes" if i==0 else "eye_no"),23)
   return
- if mode in ["talents","assists"]:
+ if g.lessons.awakening.active(g):
+  g.lessons.awakening.view.draw(g.lessons.awakening,self)
+  if mode=="systems":g.field_menu.tabs(self,g)
+  return
+ if mode=="assists":
   g.lessons.draw(g,self)
   return
  if mode=="gallery":
@@ -92,13 +169,12 @@ func scene_draw():
   return
  if mode=="title":
   if g.until>t:
-   box(535,628,210,47)
-   txt(590,660,g.notice,20)
+   skin.notice(g.notice,618)
   return
  if g.cinema.pics.is_empty() and mode=="talk" and g.combat.state.get("scene_image","")!="":
   art(g.combat.state.scene_image,0,0,1280,720)
  if g.cinema.pics.is_empty() and g.world.visible and g.cam.is_inside_tree():field_lights(t)
- if mode=="talk" and not g.actions.emotes.is_empty():g.actions.draw_emotes(self)
+ if mode in ["talk","trap"] and not g.actions.emotes.is_empty():g.actions.draw_emotes(self)
  if mode=="crossing" or (mode in ["talk","pick","read"] and g.actions.waiting()):return
  if mode in ["title","end"]:
   for i in 128:
@@ -118,28 +194,11 @@ func scene_draw():
   txt(150,479,"开始旅程    ENTER" if mode=="title" else "重新开始    ENTER",21)
   txt(104,545,"F9   继续旅程      J   章节选段" if mode=="title" else "F5   保存进度      ESC   返回标题",18)
   txt(104,587,"B   剧情手册" if mode=="title" else "隙间之里     第一章评价  %d"%g.combat.state.variables.get("41",0),18,DIM)
-  txt(103,661,"1.05    /    HD-2D    ·    GODOT",14,GOLD)
- elif mode=="rewards" or (mode=="book" and g.back=="field"):
+  txt(103,661,"1.05    /    Godot高清版",14,GOLD)
+ elif mode=="rewards":awards.draw(self)
+ elif mode=="book" and g.back=="field":
   moon.records()
- elif mode in ["chapters","book"]:
-  box(0,0,1280,720,Color("06121bec"))
-  txt(105,89,{"rewards":"称号收集  ·  条件一览","chapters":"时代编年  ·  第一章","book":"剧情手册"}[mode],42,GOLD,serif)
-  var ls=g.entries()
-  txt(1010,84,"%03d   /   %03d"%[g.page+1,ls.size()],20)
-  rule(108,111,1060)
-  var start=int(g.page/10)*10
-  for i in range(start,mini(start+10,ls.size())):
-   var y=160+48*(i-start)
-   var l=ls[i]
-   var s=""
-   if mode=="rewards":s=("✓ " if g.combat.state.get("titles",{}).has(str(l[0])) else "")+g.texts.text("title/%s/name"%l[0],l[1])+"    "+g.texts.text("title/%s/condition"%l[0],l[2]).left(31)
-   elif mode=="chapters":s=g.texts.chapter(g.route[l])+"     ·     "+g.texts.location(g.route[l][0],g.data.maps[str(int(g.route[l][0]))].name)
-   else:s=l+"      "+g.texts.text("speaker/"+g.data.book[l][0][0],g.data.book[l][0][0])+"   "+g.texts.text(g.texts.book_id(l,0),g.data.book[l][0][1]).left(31)
-   if i==g.page:box(108,y-29,1060,42,RED)
-   txt(130,y,"%03d"%[i+1],16,GOLD)
-   txt(210,y,s,21)
-  rule(108,636,1060)
-  txt(108,676,"↑ ↓   选择        Q / R   翻页        ENTER   进入        ESC   返回",18,DIM)
+ elif mode in ["chapters","book"]:moon.chapter_browser()
  elif mode=="field":
   skin.location()
   g.sys.chrome(self)
@@ -168,18 +227,21 @@ func scene_draw():
  elif mode=="panel":
   g.combat.panel(self)
  g.field_menu.tabs(self,g)
- if g.until>t and mode in ["field","talk","read","pick"]:
+ if g.reward_visible():
+  var reward=g.event_rewards[0]
+  reward.end=t+reward.remaining
+  draw_reward(reward,t)
+ elif g.until>t and mode in ["field","talk","read","pick"]:
   if g.chest_reward.get("notice") == g.notice and g.chest_reward.end==g.until:
    draw_reward(g.chest_reward,t)
   else:
-   box(520,80,240,53,INK)
-   txt(565,115,g.notice,22,GOLD)
+   skin.notice(g.notice,80)
 
 func draw_reward(item,t):
  var remaining=item.end-t
  var age=2.2-remaining
  var fade=smoothstep(0.,.16,remaining)
- var count=("+" if item.gold else "×")+str(item.count)
+ var count=("+" if item.gold else "×")+str(int(item.count))
  var value_width=font.get_string_size(count,0,-1,22).x+22.
  var width=clampf(117.+value_width+font.get_string_size(item.name,0,-1,23).x,292.,492.)
  var x=roundf(640.-width*.5)
@@ -197,7 +259,7 @@ func draw_reward(item,t):
    draw_circle(p,11,Color(GOLD,fade))
    draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),Color(Color("884a22"),fade))
  skin.frame(x+72,y-10,83,24,skin.red,8,true,fade)
- txt(x+83,y+8,"宝箱获得",15,Color(PAPER,fade))
+ txt(x+83,y+8,item.get("caption","宝箱获得"),15,Color(PAPER,fade))
  moon.fit(item.name,x+79,y+45,width-100-value_width,23,Color(PAPER,fade))
  var tail=x+width-value_width-16
  draw_line(Vector2(tail,y+23),Vector2(tail,y+52),Color(GOLD,.43*fade),1.,true)

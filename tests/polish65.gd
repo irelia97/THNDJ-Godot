@@ -51,7 +51,12 @@ func run():
  var bodies={}
  for group in b.db.groups.values():
   for enemy in group:
-   assert(b.poses.atlas.enemies.has(enemy.img))
+   if enemy.img in b.poses.CH2 or enemy.img in ["b小蛇.png","b蝎子.png","bS娘.png"]:
+    var texture=g.artwork(enemy.img)
+    assert(texture.get_width()>60 and texture.get_height()>60,enemy.img)
+    if enemy.img in b.poses.CH2:assert(texture==b.poses.enemy(enemy.img))
+    continue
+   assert(b.poses.atlas.enemies.has(enemy.img),enemy.img)
    assert(g.artwork(enemy.img)==b.poses.enemy(enemy.img))
    for col in 4:
     var sprite=b.poses.enemy(enemy.img,col)

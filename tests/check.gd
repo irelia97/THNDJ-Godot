@@ -1,5 +1,24 @@
 extends SceneTree
 func complete_cut(g):
+ if g.mode in ["win","lost"] and g.events.scene=="":
+  for tick in 600:
+   if g.combat.defeat_ready() and g.combat.elapsed>=g.combat.result_start:break
+   acknowledge_cards(g)
+   g._process(.1)
+ acknowledge_cards(g)
+ finish_transition(g)
+ acknowledge_cards(g)
+
+func acknowledge_cards(g):
+ while g.hud.achievement_visible():
+  g.hud.tick_achievements(2.)
+  g.player_key(KEY_ENTER)
+
+func finish_transition(g):
+ for tick in 400:
+  if not g.events.switching:break
+  g._process(.05*Engine.time_scale)
+ assert(not g.events.switching)
  for i in 3000:
   if not g.cinema.active:break
   g._process(.05*Engine.time_scale)
@@ -235,6 +254,8 @@ func run():
   g.title.ticks=88
   g.title.choice=0
   g.key(KEY_ENTER)
+  assert(g.mode=="difficulty" and g.difficulty.selected==1)
+  g.key(KEY_ENTER)
   assert(g.mode=="intro")
   assert(not g.intro.flow.has("prompt"))
   for i in 8000:
@@ -413,6 +434,11 @@ func run():
    if i not in [2,5,3,42,6,11,15,16,17,24,25,28,29,30] and g.cell!=g.guide_stop and (g.walk.is_empty() or g.walk.back()!=g.guide_stop):print("BLOCKED ",i)
    var healed=false
    for tick in 1600:
+    acknowledge_cards(g)
+    if g.mode=="crossing" and g.passages.active:
+     g._process(.05)
+     if not g.passages.active and g.mode=="field":g.key(KEY_T)
+     continue
     if g.stage in [39,43] and g.mode=="talk":
      assert(g.combat.members()==[3,4] and g.party.size()==2)
      g.key(KEY_ENTER)
@@ -547,21 +573,29 @@ func run():
   assert(encounters==[1,2,8,15,13,16,17,19,18,27])
   print("battles ",battles," reveals ",reveals)
   assert(reveals>=4)
-  # Continue from the same live party. No stage jump or progress edits.
+  # Continue from the same live party. Let the last walking step finish.
+  complete_cut(g)
   g.key(KEY_T)
   for tick in 1200:
-   if g.walk.is_empty():break
-   g._process(.17)
-  g.key(KEY_ENTER)
-  assert(g.stage==33 and g.map_id==30)
+   acknowledge_cards(g)
+   if g.mode!="field" or g.stage!=32:break
+   if g.walk.is_empty() and g.delay<=0:
+    if g.cell==g.guide_stop:break
+    g.key(KEY_T)
+   g._process(.05)
+   if tick==200:print("Door approach ",g.cell," ",g.guide_stop," ",g.walk.size()," ",g.hud.achievement_visible()," ",g.backlog.visible," ",g.delay)
+  if g.stage==32:g.key(KEY_ENTER)
+  complete_cut(g)
+  assert(g.stage==33 and g.map_id==30,str([g.mode,g.stage,g.map_id,g.cell,g.goal,g.guide_stop,g.delay]))
   var lessons_seen=[]
   var lesson_won=false
   for tick in 500:
    complete_cut(g)
    if g.mode in ["battle","win","lost"]:trace_action(g,trace)
-   if g.mode=="end":break
+   if g.mode=="field" and g.interlude.unlocked(g):break
    if g.mode in ["talents","assists"]:
     lessons_seen.append(g.mode)
+    if g.mode=="talents":g.key(KEY_ESCAPE)
     g.key(KEY_ESCAPE)
    elif g.mode=="battle" and g.events.scene=="":
     var player_unit=g.combat.state.team[g.combat.state.who]
@@ -576,7 +610,7 @@ func run():
    else:break
   trace.close()
   assert(lesson_won and lessons_seen==["talents","assists"],str([g.mode,g.ix,lessons_seen]))
-  assert(g.mode=="end" and g.stage==34 and g.combat.state.variables["25"]==24)
+  assert(g.mode=="field" and g.stage==34 and g.combat.state.variables["25"]==24)
   print("Continuous route 11 battles V25=24 OK")
   if natural:print("No injected supplies ",g.combat.state.gold," retries ",retries)
   if cuts or natural:
@@ -702,10 +736,15 @@ func run():
   g.open_section(4)
   g.sys.index=9
   g.key(KEY_ENTER)
+  assert(g.sys.confirming and s.loot["鲤鱼王"]>0)
+  g.key(KEY_ENTER)
   assert(s.loot["鲤鱼，逆转的王牌"]==1 and s.loot["鲤鱼王"]==0)
   var agi=g.combat.stats(1).agi
   g.key(KEY_R)
   g.key(KEY_C)
+  assert(g.combat.stats(1).agi==agi and s.loot["鲤鱼，逆转的王牌"]==1)
+  g.kit.recipient=1
+  g.kit.use_item(g.kit.product("鲤鱼，逆转的王牌"))
   assert(g.combat.stats(1).agi==agi+9 and s.bonus["4"][4]==9)
   assert(g.sys.gain(g.sys.db.recipes[9],11)==8)
   assert(g.sys.gain(g.sys.db.recipes[9],20)==1)

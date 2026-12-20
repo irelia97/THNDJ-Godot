@@ -1,6 +1,7 @@
 extends RefCounted
 # Sample the same 40 Hz clock as the MOD cells. Never consume combat RNG.
 const AURA={"b妖梦.png":"ffffff","b幽幽子.png":"c18aff","b黑衣人1.png":"100921","b蜂后.png":"36ffdf","b鲤鱼王.png":"ff502d","b魔剑.png":"ab8bff","b冰霜巨龙.png":"72dfff"}
+var review=preload("res://scripts/skill_stage.gd").new()
 var director=preload("res://scripts/director_fx.gd").new()
 var iaido=preload("res://scripts/iaido.gd").new()
 var treasures=preload("res://scripts/treasures.gd").new()
@@ -12,8 +13,9 @@ const TONES={
  "sakura":"ff96ca","water":"51baff","earth":"ffc05e","venom":"b6ed56",
  "void":"a87aff","prism":"fff4ae","wind":"73e9dd","frost":"bafaff"
 }
+var contact_fx=preload("res://scripts/trio_fx.gd").new()
 var night=preload("res://scripts/night_spells.gd").new()
-const CUSTOM_IMPACT=[307,312,313,321,322,323,325,326,327,330,333]
+const CUSTOM_IMPACT=[6,15,16,17,35,40,41,42,307,312,313,321,322,323,325,326,327,330,333]
 
 func family(id):
  match id:
@@ -31,16 +33,29 @@ func family(id):
  return "void"
 
 func bind(b,first,a,targets,skill,start,lead,parity,queue):
- if first>=b.tracks.size() or targets.is_empty() or b.g.hd.is_empty():return
+ if first>=b.tracks.size() or targets.is_empty():return
  var id=int(skill.id)
+ var label=b.g.texts.skill(id,skill.name) if a.actor else b.g.texts.text("enemy_skill/%d"%id,skill.name)
+ var until=start
+ for j in range(first,b.tracks.size()):until=maxi(until,b.tracks[j].end_tick)
+ # Tie the title to the scheduled action, including original effects without a light.
+ b.tracks[first].title=[start,until,label.get_slice("\\u[",0).strip_edges(),a.actor]
+ var hits=[]
+ for hit in skill.hits:hits.append(lead+2*int(hit[0])+parity)
+ if hits.is_empty():hits.append(lead)
+ if b.g.hd.is_empty():
+  # Keep original-art playback on the same clock without enabling HD drawing.
+  var root=b.tracks[first]
+  until=maxi(until,start+hits[-1]+1)
+  root.title[1]=until
+  root.end_tick=maxi(root.end_tick,until)
+  b.SCORE.prepare(root,{"id":id,"start":start,"end":until,"hits":hits})
+  return
  var end=start
  var dash=id in [38,310]
  var blade=(a.actor and int(a.id)==5 and id in [37,38,39]) or (not a.actor and a.img=="b妖梦.png" and id in [309,310,311])
  var duel=not a.actor and a.img=="b幽幽子.png" and id in range(314,320)
  var pair=a.actor and id==48
- var hits=[]
- for hit in skill.hits:hits.append(lead+2*int(hit[0])+parity)
- if hits.is_empty():hits.append(lead)
  var points=[]
  for i in targets.size():
   var u=targets[i]
@@ -49,13 +64,23 @@ func bind(b,first,a,targets,skill,start,lead,parity,queue):
   points.append([pos,queue.any(func(q):return q[0]==i and q[2]!=null)])
  for j in range(first,b.tracks.size()):
   var track=b.tracks[j]
-  if id in CUSTOM_IMPACT or (id==332 and track.at==start and lead>0):track.custom_impact=true
+  if id==302 and j==first and b.opponents.handles(a):
+   track.pos.y-=b.foe_height(a)*.265
+  if id==12 and track.id=="117":
+   var center=Vector2.ZERO
+   for victim in targets:center+=b.body_foot(victim)-Vector2(0,b.body_height(victim)*.48)
+   track.pos=center/targets.size()+Vector2(0,64)
+  var fog=id in [16,17] and track.id in ["120","128"]
+  if fog:track.moon_fog=true
+  if (id in CUSTOM_IMPACT and track.id not in ["190","191"] and not fog) or (id==332 and track.at==start and lead>0):track.custom_impact=true
   if a.actor and int(a.id) in [2,4] and id in [22,23,25,27,29,31,33]:track.treasure=true
   if id==31 and track.has("treasure") and track.at>start:
    var finish=start+hits[-1]+14
    track.rainbow_speed=float(track.end_tick-track.at)/(finish-track.at)
    track.end_tick=finish
-  if id==8 and a.actor and int(a.id) in [1,3]:track.volcano=true
+  if id==8 and a.actor and int(a.id) in [1,3]:
+   track.volcano=true
+   track.end_tick=maxi(track.end_tick,start+hits[-1]+4)
   if id==5 and a.actor and int(a.id) in [1,3]:
    track.eruption=true
    # Keep the visual tail alive after the MOD damage cue.
@@ -67,11 +92,28 @@ func bind(b,first,a,targets,skill,start,lead,parity,queue):
   if id==300:track.spirit_charge=true
   if id==4 and a.actor and int(a.id) in [1,3]:track.xufu=true
   if id==3 and a.actor and int(a.id) in [1,3] and j>first:track.curse_fire=true
-  if id==1 and a.actor and int(a.id) in [1,3]:track.phoenix_hit=start+hits[0]
+  if id==1 and a.actor and int(a.id) in [1,3]:
+   track.phoenix_hit=start+hits[0]
+   track.custom_impact=true
+   if j==first:
+    track.end_tick=maxi(track.end_tick,start+hits[-1]+22)
+    end=maxi(end,track.end_tick)
+   else:track.sound=false
+ if id==328:
+  end=maxi(end,start+hits[-1]+10)
+  b.tracks[first].end_tick=end
+ b.tracks[first].title[1]=end
  var origin=b.unit_anchor(a)
+ if id==42 and a.actor:origin=b.body_foot(a)-Vector2(0,b.body_height(a)*.53)
  if not a.actor:origin.y-=b.foe_height(a)*.42
  b.tracks[first].light={"volcano":b.tracks[first].has("volcano"),"eruption":b.tracks[first].has("eruption"),"xufu":b.tracks[first].get("xufu",false),"phoenix":b.tracks[first].has("phoenix_hit"),"origin":origin,"points":points,"id":id,"hits":hits,"end":end,"kind":family(id),"dash":dash,"actor":a,"start":start}
 
+ if b.tracks[first].has("phoenix_hit"):
+  var light=b.tracks[first].light
+  var bounds=Rect2(b.body_foot(targets[0]),Vector2.ZERO)
+  for victim in targets:bounds=bounds.expand(b.body_foot(victim))
+  light.ground=bounds.get_center()
+  light.radius=bounds.size*.5+Vector2(116.,53.)
  if b.tracks[first].has("eruption"):
   var feet=[]
   for target in targets:
@@ -97,7 +139,7 @@ func bind(b,first,a,targets,skill,start,lead,parity,queue):
   light.targets=targets
   for j in targets.size():
    light.points[j][0]=b.body_foot(targets[j])-Vector2(0,b.body_height(targets[j])*.48)
- if id in CUSTOM_IMPACT or blade or duel or pair or b.tracks[first].has("volcano") or b.tracks[first].has("treasure"):
+ if not targets.is_empty():
   var contacts=[]
   for hit in skill.hits:
    var connected=[]
@@ -105,6 +147,40 @@ func bind(b,first,a,targets,skill,start,lead,parity,queue):
     if event[1]==hit[0] and event[2]!=null:connected.append(event[0])
    contacts.append(connected)
   b.tracks[first].light.contacts=contacts
+
+ if a.actor and (review.CAST.get(id)==int(a.id) or review.REDO.get(id)==int(a.id)):
+  var light=b.tracks[first].light
+  light.review=true
+  light.targets=targets
+  for j in targets.size():
+   light.points[j][0]=b.body_foot(targets[j])-Vector2(0,b.body_height(targets[j])*.48)
+  for j in range(first,b.tracks.size()):
+   if not b.tracks[j].get("moon_fog",false):b.tracks[j].custom_impact=true
+
+ review.arrange(b,b.tracks[first].light,first,skill,targets)
+ b.SCORE.prepare(b.tracks[first])
+ if preload("res://scripts/combat_layers.gd").replaces_sound(id):
+  for j in range(first,b.tracks.size()):b.tracks[j].sound=false
+
+func active_title(b) -> Array:
+ var now=b.elapsed*40.
+ for track in b.tracks:
+  if track.has("title") and now>=track.title[0] and now<track.title[1]:return track.title
+ return []
+
+func draw_title(b,h,dy=0):
+ var entry=active_title(b)
+ if entry.is_empty() or entry[2]=="":return
+ var ink=Color("a4f4ed") if entry[3] else Color("ffb3a5")
+ var font=b.ring.bold_font(h)
+ var size=23
+ while size>14 and font.get_string_size(entry[2],0,-1,size).x>562.:size-=1
+ var width=clampf(ceilf(font.get_string_size(entry[2],0,-1,size).x)+82.,204.,644.)
+ var x=640.-width*.5
+ b.ring.decor.panel(h,x,12+dy,width,47,true)
+ h.jewel(x+21,35+dy,5,ink)
+ h.jewel(1280.-x-21,35+dy,5,ink)
+ h.draw_string(font,Vector2(x,35+dy+size*.38),entry[2],HORIZONTAL_ALIGNMENT_CENTER,width,size,ink)
 
 func current(b):
  for t in b.tracks:
@@ -138,6 +214,16 @@ func background(b,h,f):
  var strength=.39 if f.dash else (.31 if f.kind in ["moon","void","sakura"] else .16)
  if f.id==331:strength=.74
  h.draw_rect(Rect2(0,0,1280,720),Color(.025,.025,.095,strength*a))
+ review.floor_light(b,h,f,t)
+ review.signature(b,h,f,t)
+ if f.get("review",false):
+  review.stage(b,h,f,t,a)
+  return
+ if f.actor.actor and f.id==35:return
+ if not f.get("articulated",false) and not f.get("vehicle",false):contact_fx.charge_field(h,f,t)
+ if f.actor.actor and f.id in [16,17]:
+  review.tide(h,f,t,a)
+  return
  if f.get("director",false) or f.get("pair",false):
   director.background(b,h,f,t,a)
   return
@@ -220,6 +306,20 @@ func swordsman(b,h,f,t,c):
 func foreground(b,h,f):
  var t=b.elapsed*40.-f.start
  var c=Color(TONES[f.kind])
+ if f.get("review",false):
+  review.cast(b,h,f,t)
+  return
+ if f.actor.actor and f.id==35:return
+ review.accents_all(b,h,f,t)
+ if f.get("vehicle",false) or f.get("solo",false) or f.get("articulated",false):return
+ contact_fx.accents(h,f,t)
+ if f.actor.actor and f.id in [6,16,17,40,41,42]:return
+ if f.actor.actor and f.id in [15,35]:
+  var src=b.body_foot(f.actor)+Vector2(-43.,-b.body_height(f.actor)*(.92 if f.id==15 else .51))
+  if f.id==15:src.y-=contact_fx.jade_height(f,t)
+  for j in f.points.size():
+   contact_fx.draw(h,f.id,src,f.points[j][0],f.hits,t,f.contacts,j)
+  return
  if f.id in [325,330,333]:
   night.draw(self,h,f,t)
   return
@@ -249,12 +349,6 @@ func foreground(b,h,f):
  if f.id in CUSTOM_IMPACT:
   impact_scene(h,f,t)
   return
- if f.id==40:
-  var ghost=f.origin+Vector2(cos(t*.16)*48.,-44.+sin(t*.16)*16.)
-  for k in 16:
-   var p=ghost+Vector2(-k*3.,sin(t*.23-k*.19)*9.-k)
-   h.draw_circle(p,10.-k*.58,Color(c,.64-k*.035),true,-1,true)
-  h.skin.glow(ghost.x,ghost.y,47.,c)
  if f.dash:
   swordsman(b,h,f,t,c)
   return
@@ -285,6 +379,30 @@ func foreground(b,h,f):
      d=Vector2.from_angle(k+age*.16)
      h.draw_circle(q,2.5*fade,Color("fff0e6",fade))
     h.draw_line(q,q+d*(4.+8.*fade),Color(color,fade),3.*fade+.3,true)
+
+# Sustained tell during the AT wait, separate from skill 300's release flash.
+func chant(h,a,foot,height,time):
+ var c=Color(AURA.get(a.img,"a4cbff"))
+ if a.img=="b幽幽子.png":c=director.ROSE
+ if c.v<.2:c=Color("b495ff")
+ var pearl=c.lerp(Color.WHITE,.64)
+ var radius=clampf(height*.56,38.,128.)
+ var pulse=.5+.5*sin(time*3.)
+ h.skin.glow(foot.x,foot.y-height*.42,radius*1.65,Color(c,.27+.13*pulse))
+ for j in 2:
+  var ring=PackedVector2Array()
+  var r=radius*(1.+j*.13)
+  for n in 65:ring.append(foot+Vector2.from_angle(TAU*n/64.)*Vector2(r,r*.25))
+  h.draw_polyline(ring,Color(c,.22),4.,true)
+  h.draw_polyline(ring,Color(pearl,.84-.29*j),1.15,true)
+ for n in 22:
+  var u=fposmod(n*.618034+time*(.42+.047*(n%4)),1.)
+  var theta=n*2.4+time*1.75
+  var point=foot+Vector2(cos(theta)*radius*(1.08-.24*u),sin(theta)*radius*.25-height*u*1.09)
+  var alpha=sin(PI*u)
+  h.skin.glow(point.x,point.y,8.,Color(c,alpha*.74))
+  if a.img=="b幽幽子.png" and n%3==0:director.petal(h,point,theta,3.4,alpha)
+  else:h.draw_circle(point,1.+.6*alpha,Color(pearl,alpha),true,-1,true)
 
 func spirit_charge(b,h,f,t,front):
  var c=Color(AURA.get(f.actor.img,"a4cbff"))
@@ -376,7 +494,7 @@ func xufu(b,h,f,t,front):
  var opening=smoothstep(0.,.21,u)
  var circle=1.-smoothstep(.86,1.,u)
  var r=lerpf(46.,92.,opening)*(1.-smoothstep(.87,1.,u))
- var spin=t*.018+u*u*1.25
+ var spin=t*.068+u*u*3.5
  var water=Color("489dff")
  var flame=Color("ff4834")
  var gold=Color("e2f7ff")
@@ -397,7 +515,7 @@ func xufu(b,h,f,t,front):
    var lag=n*.014
    if k<lag:break
    var old_u=u-lag*duration
-   var old_a=source_angle+old_u*hit*.018+old_u*old_u*1.25+(k-lag)*1.55
+   var old_a=source_angle+old_u*hit*.068+old_u*old_u*3.5+(k-lag)*1.55
    var tail=wisp(foot,heart,j,k-lag,old_a)
    h.draw_circle(tail,(4.-n*.34)*power,Color(c,.32*power*(1.-n/9.)),true,-1,true)
   h.skin.glow(q.x,q.y,20.,Color(c,power))
@@ -413,7 +531,7 @@ func xufu(b,h,f,t,front):
 # Anchor effects to the displayed pose. State durations remain owned by combat.
 const HANDS_LATE=[[Vector2(.49,.74)],[Vector2(.21,.5),Vector2(.43,.69)],[Vector2(.31,.58),Vector2(.48,.58)],[Vector2(.53,.76),Vector2(.25,.6)]]
 const HANDS_EARLY=[[Vector2(.48,.71),Vector2(.21,.71)],[Vector2(.19,.51),Vector2(.4,.69)],[Vector2(.29,.59),Vector2(.48,.59)],[Vector2(.54,.74),Vector2(.24,.57)]]
-func enhanced(h,a,box,pose,time):
+func enhanced(h,a,box,pose,time,hands=[]):
  if pose<0 or pose>3 or a.hp<=0 or not a.has("xufu_states"):return
  if a.effects.has("17") and "17" in a.xufu_states:
   var foot=Vector2(box.get_center().x,box.end.y-2.)
@@ -430,7 +548,8 @@ func enhanced(h,a,box,pose,time):
    h.draw_circle(points[3],1.5,Color("ddfcff"))
  if a.effects.has("10") and "10" in a.xufu_states:
   var power=.86+.14*sin(time*5.)
-  for anchor in (HANDS_EARLY if int(a.id)==1 else HANDS_LATE)[pose]:
+  if hands.is_empty():hands=(HANDS_EARLY if int(a.id)==1 else HANDS_LATE)[pose]
+  for anchor in hands:
    var palm=box.position+box.size*anchor
    h.skin.glow(palm.x,palm.y,19.*power,Color("ff2012"))
    h.draw_circle(palm,6.*power,Color("ff180d",.52),true,-1,true)
@@ -506,12 +625,13 @@ func water_burst(h,p,age,mud,i):
     h.draw_circle(head,fade*(2.+k%4),Color(c.lightened(.6),fade),true,-1,true)
 
 func impact_scene(h,f,t):
+ var violet=f.id in [312,313] and int(f.actor.id)==11
  for j in f.points.size():
   var p=f.points[j][0]
   for i in f.hits.size():
    var age=t-f.hits[i]
    if age>=0. and j not in f.contacts[i] and f.id not in [321,322]:
-    if f.id in [312,313]:iaido.slash(h,p-Vector2(0,56),-.42,Color("508bff"),age,70.,16.,0.,false,true)
+    if f.id in [312,313]:iaido.slash(h,p-Vector2(0,56),-.42,Color("a760ff" if violet else "508bff"),age,70.,16.,0.,false,true)
     continue
    match f.id:
     307,323:
@@ -520,10 +640,10 @@ func impact_scene(h,f,t):
     312,313,326:
      if age>=0. and age<11.:
       if f.id==313:
-       iaido.slash(h,p,-.36,Color("8ebfff"),age+.7,157.,-34.,1.,false,true)
-       director.burst(h,p,Color("83baff"),90.,1.-age/11.)
+       iaido.slash(h,p,-.36,Color("d8a3ff" if violet else "8ebfff"),age+.7,157.,-34.,1.,false,true)
+       director.burst(h,p,Color("bb73ff" if violet else "83baff"),90.,1.-age/11.)
        continue
-      var tint=Color("45f0db" if f.id==326 else "3986ff")
+      var tint=Color("45f0db" if f.id==326 else "ae59ff" if violet else "3986ff")
       iaido.slash(h,p,[-.51,.49,-.25,.35,-.13][i],tint,age+.5,96. if i<4 else 133.,23. if i%2==0 else -26.,0.,false,true)
       h.skin.glow(p.x,p.y,69.,Color(tint,1.-age/11.))
     321,322:

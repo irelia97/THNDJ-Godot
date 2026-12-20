@@ -1,7 +1,10 @@
 config_version=5
 [application]
 config/version="0.6.16"
-config/name="东方年代记 · MOD 8.13fix HD-2D"
+config/name="东方年代记 · MOD 8.13fix Godot高清版"
+; Preserve the original user:// location across display name changes.
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/东方年代记 · MOD 8.13fix HD-2D"
 run/main_scene="res://main.tscn"
 [display]
 window/size/viewport_width=800

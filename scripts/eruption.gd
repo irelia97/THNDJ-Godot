@@ -5,14 +5,14 @@ const SLAM=-78.
 var atlas=[]
 func prepare():
  if not atlas.is_empty():return
- var sheet=Image.load_from_file("res://art/battle/eruption.png")
+ var sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/eruption.png")
  for box in [Rect2i(42,0,345,790),Rect2i(443,0,345,790),Rect2i(850,0,345,790),Rect2i(0,920,1254,334)]:
   var tile=sheet.get_region(box)
   tile.fix_alpha_edges()
   tile.generate_mipmaps()
   atlas.append(ImageTexture.create_from_image(tile))
 
- sheet=Image.load_from_file("res://art/battle/eruption_magma.png")
+ sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/eruption_magma.png")
  for box in [Rect2i(0,0,604,915),Rect2i(628,0,613,915),Rect2i(54,970,190,264),Rect2i(364,970,190,264),Rect2i(674,970,190,264),Rect2i(998,970,190,264)]:
   var tile=sheet.get_region(box)
   tile.fix_alpha_edges()
@@ -31,7 +31,14 @@ func perform(b,h,f,home,height):
  h.draw_set_transform(home,0.,Vector2(1.,.23))
  h.draw_circle(Vector2.ZERO,height*.34,Color("18090d80"))
  h.draw_set_transform_matrix(Transform2D.IDENTITY)
- if d< -12. or age>=55.:
+ if int(f.actor.id)==3:
+  var index=16 if d< -18. else 8 if d< -6. else 9 if d<0. else 23 if age<28. else 11 if age<46. else 0
+  b.drawings.draw(h,3,index,home,height)
+  if index==23:palm=home+Vector2(-.13,-.045)*height
+  elif index==16:
+   palm=home+Vector2(-.02,-.54)*height
+   span=.04*height
+ elif d< -12. or age>=55.:
   var region=b.trial_region(f.actor)
   var size=region.size*(height/region.size.y)
   var box=Rect2(home-Vector2(size.x*.5,height),size)
@@ -106,12 +113,12 @@ func field(h,f,t,front):
    var k=fposmod(i*.618+t*.047,1.)
    var q=p+Vector2(sin(i*2.4+k*.51)*68.,cos(i)*14.-sin(k*PI)*(12.+i%5*6.)*heat)
    h.draw_circle(q,(1.5+i%3)*sin(k*PI),Color(1,.31+k*.57,.045,heat*fade))
-  if age>=-36.:geyser(h,p,index,age,fade)
+  if age>=0.:geyser(h,p,index,age,fade)
 
 func crest(age,index):
- var rise=smoothstep(-36.,-9.,age)
- var fall=clampf((age-13.)/29.,0.,1.)
- return rise*(263.+sin(age*.39+index)*10.)*(1.-fall*fall)
+ var rise=1.-pow(1.-clampf((age+1.)/12.,0.,1.),2.)
+ var fall=clampf((age-11.)/25.,0.,1.)
+ return rise*(259.+index*4.)*(1.-fall*fall)
 
 func geyser(h,p,index,age,fade):
  var height=crest(age,index)
@@ -124,6 +131,7 @@ func geyser(h,p,index,age,fade):
   h.skin.glow(p.x,p.y-height*.5,124.,Color(1,.22,.01,minf(1.,height/70.)))
   h.draw_texture_rect_region(tex,box,region)
   for side in [-1,1]:
+   if age>=11.:break
    var flare=Vector2(89.,minf(114.,height)*(.87+.13*sin(age*.29+side*1.7)))
    var base=p+Vector2(side*width*.28,5.)
    h.draw_texture_rect(atlas[int((age+39.)/4.+side)%3],Rect2(base-flare*Vector2(.5,.955),flare),false,Color(1,.76,.41,.73))
@@ -135,12 +143,12 @@ func geyser(h,p,index,age,fade):
  const G=.82
  for i in 26:
   var seed_angle=i*2.4+index
-  var release=-18.+i*1.62
+  var release=8.+i*.82
   var t=age-release
   if t<0.:break
   var side=1. if i%2 else -1.
   var y0=crest(release,index)*(.71+.1*sin(seed_angle))
-  var up=3.+6.*fposmod(i*.618,1.)
+  var up=lerpf(3.,-8.,smoothstep(8.,19.,release))+1.5*sin(seed_angle)
   var flight=(up+sqrt(up*up+2.*G*y0))/G
   var vx=side*(.75+1.95*fposmod(i*.327,1.))
   var x0=side*(28.+20.*cos(seed_angle))

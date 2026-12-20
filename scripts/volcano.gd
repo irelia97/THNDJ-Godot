@@ -4,7 +4,7 @@ var cells=[]
 func prepare(b):
  if not cells.is_empty():return
  b.lights.eruption.prepare()
- var sheet=Image.load_from_file("res://art/battle/volcano_wind.png")
+ var sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/volcano_wind.png")
  for i in 6:
   var im=sheet.get_region(Rect2i(i%3*512,int(i/3)*512,512,512))
   im.fix_alpha_edges()
@@ -34,7 +34,7 @@ func backdrop_kick(h,age):
 func field(b,h,f,t,front):
  prepare(b)
  var age=t-f.hits[0]
- var fade=1.-smoothstep(f.hits[-1],f.end-f.start,t)
+ var fade=1.-smoothstep(f.hits[-1]-5.,f.hits[-1]+4.,t)
  var center=Vector2(341.,561.)
  var height=570.
  var width=745.
@@ -103,8 +103,10 @@ func field(b,h,f,t,front):
  if front and age>=0.:
   var hit=0
   while hit+1<f.hits.size() and t>=f.hits[hit+1]:hit+=1
-  var pulse=1.-smoothstep(0.,2.,t-f.hits[hit])
+  var pulse=1.-smoothstep(0.,7.,t-f.hits[hit])
   for i in f.contacts[hit]:
    var p=f.points[i][0]
    h.skin.glow(p.x,p.y,76.,Color(1,.57,.14,fade*pulse))
-   h.skin.star(p.x,p.y,fade*pulse*21.,Color(1,.94,.63,fade))
+   for j in 7:
+    var q=p+Vector2.from_angle(j*2.4+age*.21)*(50.-pulse*37.)
+    h.draw_line(q,q+Vector2(9.,-21.)*pulse,Color(1,.73,.2,pulse*fade),3.,true)

@@ -1,5 +1,5 @@
 from src import *
-def export_combat(route,put,pic):
+def export_combat(route,put,pic,chapter_two=False):
  A,C,W,R,E,T,S,F,I=[db(n) for n in 'Actors Classes Weapons Armors Enemies Troops Skills Animations Items'.split()]
  def script(i):return zlib.decompress(scripts[i][2]).decode()
  types={int(i):float(n) for i,n in re.findall(r'^WEAPON_TYPES_CLASSES\[(\d+)\]\s*=\s*\[([0-9.]+)',script(153),re.M)}
@@ -75,10 +75,21 @@ def export_combat(route,put,pic):
     if a[key]:export_fx(a[key])
   mult=next((types[c['id']] for c in C if c and c['id'] in types and a['id'] in c['weapon_set']),1.)
   return dict(hits=hits(a),jumps=jumps(a),guard_state_set=a.get("guard_state_set",[]),plus_state_set=a.get("plus_state_set",[]),minus_state_set=a.get("minus_state_set",[]),mult=mult,id=a['id'],guard_element_set=a.get('guard_element_set',[]),**{k:a.get(k,0) for k in ['eva','element_set','name','atk','pdef','mdef','agi_plus','str_plus','dex_plus','int_plus','animation1_id','animation2_id']})
- for i in range(1,6):
+ # Preserve saved indices and append every equippable weapon produced by MOD 207.
+ crafted=[]
+ for formula in range(101,110):
+  block=script(207).split(f'@recipe_list[{formula}] =')[0].strip().splitlines()
+  output,kind=[int(line.split('#')[0].split('=')[1]) for line in block[-2:]]
+  if kind==2:crafted.append(output)
+ for i in range(1,11 if chapter_two else 6):
   a=A[i];p=struct.unpack_from('<18h',bytes.fromhex(a['parameters']['raw']['hex']),20)
   w=a['weapon_id'];learn=[]
-  for v in C[a['class_id']]['learnings']+([{'skill_id':n,'level':None} for n in (6,15,35,17,48)] if i==1 else []):
+  weapon_ids=[w]+([w+1] if i>2 and w and W[w+1] else [])
+  for wid in crafted:
+   if wid in C[a['class_id']]['weapon_set'] and wid not in weapon_ids:weapon_ids.append(wid)
+  # Event-only skills need battle data but must not enter the level-up list.
+  extra=(6,15,35,17,48) if i==1 else ((82,) if chapter_two and i==8 else ())
+  for v in C[a['class_id']]['learnings']+[{'skill_id':n,'level':None} for n in extra]:
    n=v['skill_id']
    if n==34:continue
    s=S[n]
@@ -89,23 +100,32 @@ def export_combat(route,put,pic):
    gate=re.search(r'^\s*when "'+re.escape(label)+r'"\s*return (\[\s*\[.*?\]\])',script(112),re.M)
    if gate:
     rows=json.loads(gate[1].replace('nil','null'))
-    if n==13:
-     assert rows==[[I[371]['name'],1]]
+    if chapter_two and any(len(row)>2 for row in rows):
+     skills[n]["requirements"]=rows
+    elif n==13 or (chapter_two and rows[0][1] is not None):
+     if n==13:assert rows==[[I[371]['name'],1]]
      skills[n]['medium']=rows[0]
+     if n==82:
+      assert rows==[[I[1]['name'],4]]
+      skills[n]['medium_id']=1
     else:
      assert all(flag is None for _,flag in rows)
      skills[n]['blocked_by']=[str(k) for k,_ in rows]
    t=s['animation2_id']
    skills[n]['hits']=[[5, 5], [10, 5], [15, 5], [20, 5], [25, 5], [30, 5], [35, 5], [40, 5], [45, 5]] if n==31 else hits(s)
+   if n==15:
+    skills[n]['hits']=[[k,8] for k in (3,6,8,11,13)]
+    skills[n]['description']='辉夜释放五色弹珠，对全体敌人发动五次金属性攻击，并强制使其眩晕。'
+   if n==40:skills[n]['description']='妖梦凝神聚气，提升自身80%生命上限，并且生命值越少爆发出的攻击力越强劲。'
    if n==38:skills[n]['hits']=[[15,10],[18,10],[21,10],[24,10],[27,10],[35,60]]
    skills[n].update(id=n,jumps=jumps(s),upgrade=upgrade(s),all_sp=n in spend)
    skills[n]['animation1_id']=s['animation1_id']
    export_fx(t)
    if s['animation1_id']:export_fx(s['animation1_id'])
   armor=[gear(R[a[f'armor{j}_id']]) for j in range(1,5) if a[f'armor{j}_id']]
-  heroes[i]=dict(position=C[a['class_id']]['position'],exp_basis=a['exp_basis'],exp_inflation=a['exp_inflation'],element_ranks=element(C[a['class_id']]),ranks=ranks(C[a['class_id']]),name=a['name'].strip(),base=p[6:12],grow=p[12:18],weapons=[gear(W[w])]+([gear(W[w+1])] if i>2 else []),armor=armor,learn=learn)
+  heroes[i]=dict(position=C[a['class_id']]['position'],exp_basis=a['exp_basis'],exp_inflation=a['exp_inflation'],element_ranks=element(C[a['class_id']]),ranks=ranks(C[a['class_id']]),name=a['name'].strip(),base=p[6:12],grow=p[12:18],weapons=[gear(W[wid]) for wid in weapon_ids],armor=armor,learn=learn)
  assert skills[13]['medium']==[I[371]['name'],1]
- assert {k:v['blocked_by'] for k,v in skills.items() if 'blocked_by' in v}=={10:['61'],33:['61','21'],41:['61'],42:['58']}
+ assert {k:v['blocked_by'] for k,v in skills.items() if 'blocked_by' in v and (not chapter_two or k in (10,33,41,42))}=={10:['61'],33:['61','21'],41:['61'],42:['58']}
  element_names=db('System')['elements']
  for row in skills.values():
   for tag,field in [('SP伤害','sp_percent'),('HP伤害','hp_percent')]:
@@ -129,6 +149,7 @@ def export_combat(route,put,pic):
   if t==310:enemy_skills[t]['hits']=[row[:] for row in skills[38]['hits']]
   if t==315:enemy_skills[t]['hits']=[[k,10] for k in (14,17,20,23,26,29,32,35,39)]
   if t==318:enemy_skills[t]['hits']=[[k,10] for k in (25,27,29,31,33,35,37,39,65,70,75,80,85,90,95,100)]
+ if chapter_two:export_skill(1385)
  export_skill(927)
  for cfg in counters.values():
   if len(cfg)>5 and cfg[5]:export_skill(cfg[5])

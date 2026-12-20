@@ -20,6 +20,8 @@ func run():
  g.title.choice=0
  g.title.ticks=88
  g.key(KEY_ENTER)
+ assert(g.mode=="difficulty" and g.difficulty.selected==1)
+ g.key(KEY_ENTER)
  var intro=g.intro
  for part in 2:
   intro.hold_skip(false,5.)

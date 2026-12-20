@@ -9,16 +9,14 @@ const HAND=[Vector2(184,196),Vector2(589,205),Vector2(944,174),
  Vector2(99,970),Vector2(515,1071),Vector2(957,1117)]
 const BREAST=[Vector2(130,301),Vector2(642,301),Vector2(1154,301),
  Vector2(130,762),Vector2(642,762),Vector2(1154,762)]
-const SWING=[Vector2(255,480),Vector2(746,486),Vector2(1245,491),
- Vector2(255,992),Vector2(746,998),Vector2(1245,1003)]
-var swing=[]
 var poses=[]
 var early=[]
 var birds=[]
 var flame
+var blasts=[]
 
 func load_atlas(file,anchors,top,width,target):
- var sheet=Image.load_from_file("res://art/battle/phoenix_"+file+".png")
+ var sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/phoenix_"+file+".png")
  for i in anchors.size():
   var row=int(i/3)
   var rect=Rect2i((i%3)*width,top[row],width,top[row+1]-top[row])
@@ -31,7 +29,6 @@ func prepare(b):
  if not poses.is_empty():return
  load_atlas("pose",SOLES,[0,396,818,1254],418,poses)
  load_atlas("fire",BREAST,[0,490,1024],512,birds)
- load_atlas("swing",SWING,[0,510,1024],512,swing)
  # The source flame cells were painted for additive blending on black.
  var img=b.g.artwork("a妹红出招火焰.jpg").get_image()
  img.convert(Image.FORMAT_RGBA8)
@@ -45,6 +42,24 @@ func prepare(b):
   tile=Image.create_from_data(cell.x,cell.y,false,Image.FORMAT_RGBA8,data)
   tile.generate_mipmaps()
   flame.append(ImageTexture.create_from_image(tile))
+
+ prepare_blast(b)
+
+func prepare_blast(b):
+ if not blasts.is_empty():return
+ b.lights.eruption.prepare()
+ var sheet=Image.load_from_file("res://assets/a核爆.jpg")
+ sheet.convert(Image.FORMAT_RGBA8)
+ var side=sheet.get_width()/5
+ for k in [4,6,8,10,12,14,16,20,26,33,40,46,50,54,57,60,64,68,72,75,78]:
+  var cell=sheet.get_region(Rect2i(k%5*side,k/5*side,side,side))
+  var pixels=cell.get_data()
+  for i in range(0,pixels.size(),4):
+   var xy=Vector2(i/4%side,i/4/side)/side-Vector2(.5,.5)
+   pixels[i+3]=roundi(pixels[i]*(1.-smoothstep(.28,.5,xy.length())))
+  cell.set_data(side,side,false,Image.FORMAT_RGBA8,pixels)
+  cell.generate_mipmaps()
+  blasts.append(ImageTexture.create_from_image(cell))
 
 func sprite(h,entry,p,scale,angle=0.,opacity=1.,bank=1.):
  if scale<=0. or opacity<=0.:return
@@ -78,124 +93,186 @@ func wind(h,p,t,front,a):
   var pos=p+Vector2(62.*cos(theta)*(1.-v*.57),-106.*v+sin(theta)*13.)
   h.draw_circle(pos,1.+i%2,Color(1,.72,.22,a*sin(PI*v)),true,-1,true)
 
+# 40 Hz. Join the rear tangent of the enemy formation, complete a lap,
+# then peel upward and turn into the dive. All points track the beak.
+const EXTRA_FLIGHT=64
+const LAUNCH=84.
+const TRAVEL=28.+EXTRA_FLIGHT
+const DIVE=80.
+func dive_tick(first):
+ return LAUNCH+(first-LAUNCH)*DIVE/TRAVEL
+
+func altitude(t,first):
+ var drop=dive_tick(first)
+ return smoothstep(17.,60.,t)*(1.-smoothstep(drop,first+13.,t))
+
+func flight(origin,goal,radius,t):
+ var rx=clampf(radius.x+32.,174.,maxf(174.,goal.x-52.))
+ var ry=clampf(radius.y+34.,102.,178.)
+ ry=maxf(55.,minf(ry,minf(649.-goal.y,goal.y-145.)))
+ var center=goal-Vector2(0,45)
+ var rear=center-Vector2(0,ry)
+ if t<20.:
+  return origin.bezier_interpolate(origin+Vector2(-154,-26),rear+Vector2(rx*.85,0),rear,t/20.)
+ if t<64.:
+  var angle=TAU*(t-20.)/44.
+  return center-Vector2(rx*sin(angle),ry*cos(angle))
+ var apex=Vector2(goal.x-52.,43.)
+ if t<DIVE:
+  return rear.bezier_interpolate(rear-Vector2(rx*.72,0),apex-Vector2(108,0),apex,(t-64.)/16.)
+ return apex.bezier_interpolate(apex+Vector2(79,0),goal-Vector2(0,goal.y*.64),goal,(t-DIVE)/(TRAVEL-DIVE))
+
+func impact(b,h,f,t):
+ var p=f.ground
+ var age=t-f.hits[0]
+ var blast=t-f.hits[2]
+ var fade=1.-smoothstep(f.hits[3]+4.,f.end-f.start-1.,t)
+ if age<0. or fade<=0.:return
+ # Two ground shocks followed by the core detonation and the expanding fire front.
+ for i in 4:
+  var dt=t-f.hits[i]
+  if dt<0. or dt>=14.:continue
+  var u=dt/14.
+  var r=lerpf(16.,f.radius.x*(.72 if i<2 else 1.15),1.-pow(1.-u,2.))
+  h.draw_set_transform(p,0.,Vector2(1.,f.radius.y/f.radius.x))
+  h.draw_arc(Vector2.ZERO,r,0,TAU,80,Color(1.,.29,.025,.55*(1.-u)),16.*(1.-u)+.1,true)
+  h.draw_arc(Vector2.ZERO,r,0,TAU,80,Color(1.,.9,.42,.95*(1.-u)),4.*(1.-u)+.1,true)
+  h.draw_set_transform_matrix(Transform2D.IDENTITY)
+  h.skin.glow(p.x,p.y-16.,(125. if i<2 else 268.)*(1.+u),Color(1.,.61,.09,.96*(1.-u)))
+  for j in 28:
+   var v=Vector2.from_angle(j*2.4+i)*Vector2(1.,.32)
+   var q=p+v*r-Vector2(0,(38.+j%6*19.)*sin(PI*u))
+   h.draw_line(q,q-v*16.*(1.-u),Color(1.,.55+.4*(j%2),.17,1.-u),2.6*(1.-u)+.1,true)
+ var atlas=b.lights.eruption.atlas
+ var crack=Vector2(f.radius.x*1.95,128.)*smoothstep(-2.,7.,age)
+ h.draw_texture_rect(atlas[3],Rect2(p-crack*.5,crack),false,Color(1,1,1,fade))
+ var spread=1.-pow(1.-clampf((blast+1.)/11.,0.,1.),2.)
+ var core=1.-smoothstep(4.,16.,blast)
+ for i in 11:
+  var angle=lerpf(-1.43,1.43,i/10.)+.12*sin(i*28.+age*.14)
+  var length=(94.+68.*sin(i*8.3)+spread*183.)*core
+  if length<1.:continue
+  var size=Vector2(length*.44,length)
+  h.draw_set_transform(p,angle,Vector2.ONE)
+  h.draw_texture_rect(atlas[(i+int(age/2.))%3],Rect2(-size*Vector2(.5,.96),size),false,Color(1,.85,.64,core*.84))
+ h.draw_set_transform_matrix(Transform2D.IDENTITY)
+ if blast>=0.:
+  var dim=Vector2(2.43*f.radius.x,maxf(275.,f.radius.y*2.3))*(.36+.64*spread)
+  var center=p-Vector2(0,dim.y*.23+blast*2.)
+  var tex=blasts[mini(int(blast),blasts.size()-1)]
+  h.draw_texture_rect(tex,Rect2(center-dim*.5,dim),false,Color(1.,.64,.27,fade*.84))
+  h.skin.glow(p.x,p.y-54.,235.,Color(1.,.85,.4,1.-smoothstep(0.,8.,blast)))
+ # Use the same four contact lists as the damage numbers, including evasion.
+ for i in 4:
+  var elapsed=t-f.hits[i]
+  if elapsed<0. or elapsed>=7.:continue
+  for j in f.contacts[i]:
+   var q=f.points[j][0]
+   h.skin.glow(q.x,q.y,70.,Color(1.,.49,.07,.83*(1.-elapsed/7.)))
+
 func draw(b,h,f,home,height):
  prepare(b)
  var first=float(f.hits[0])
- var clock=(b.elapsed*40.-f.start)*168./first
- var t=clock-clampf(clock-72.,0.,65.)+9.*smoothstep(153.,176.,clock)
- var end=(f.end-f.start)*168./first-56.
- var rise=smoothstep(17.,60.,t)
- var descent=smoothstep(87.,end-4.,t)
+ var tick=b.elapsed*40.-f.start
+ var t=tick
+ var drop=dive_tick(first)
+ var swing_age=t-drop
+ var rise=altitude(t,first)
  var lift=minf(91.,maxf(48.,home.y-202.))
- var foot=home-Vector2(0,lift*rise*(1.-descent))
- var pose=0
- for key in [[12.,1],[18.,2],[27.,3],[38.,4],[50.,5],[91.,7],[end-6.,8]]:
-  if t>=key[0]:pose=key[1]
+ var foot=home-Vector2(0,lift*rise)
+ var pose=8 if t>=first+10. else 7
  var scale=height/350.
  var hand=foot+(HAND[pose]-SOLES[pose])*scale
  var breeze=smoothstep(12.,28.,t)*(1.-smoothstep(58.,82.,t))
  h.draw_set_transform(home,0.,Vector2(1.,.25))
- h.draw_circle(Vector2.ZERO,37.,Color(.08,.03,.05,.4-.19*rise*(1.-descent)))
+ h.draw_circle(Vector2.ZERO,37.,Color(.08,.03,.05,.4-.19*rise))
  h.draw_set_transform_matrix(Transform2D.IDENTITY)
  wind(h,foot,t,false,breeze)
  var frames=poses
  if int(f.actor.id)==1:
   if early.is_empty():load_atlas("early",SOLES,[0,396,818,1254],418,early)
   frames=early
- if t>=73. and t<103.:
-  var phase=0 if t<84. else 1 if t<87. else 2
-  var idx=phase+(3 if int(f.actor.id)==1 else 0)
-  var push=smoothstep(83.,88.,t)*(1.-smoothstep(94.,103.,t))
-  var tension=smoothstep(73.,81.,t)*(1.-smoothstep(83.,86.,t))
-  var pos=foot+Vector2(5.,-5.)*tension+Vector2(-13.,9.)*push
-  sprite(h,swing[idx],pos,height/462.)
-  if t>=84. and t<93.:
-   var k=smoothstep(84.,90.,t)
-   var spark=pos+Vector2(-39.,lerpf(-57.,-21.,k))
-   h.skin.glow(spark.x,spark.y,48.,Color(1,.44,.04,1.-smoothstep(87.,93.,t)))
+ if t<LAUNCH:
+  var seal=b.gesture(f.actor,1)
+  var unit=height/b.pose_reference(f.actor,true)
+  var origin=foot-Vector2(seal.size.x*.5,seal.size.y)*unit
+  hand=origin+Vector2(63,215)*unit
+  h.draw_texture_rect_region(b.gesture_sheet,Rect2(origin,seal.size*unit),seal)
+ elif swing_age< -6.:
+  # Keep the raised palm above the formation through the orbit.
+  sprite(h,frames[5],foot,scale,.027*sin((t-LAUNCH)*.12))
+ elif swing_age<10.:
+  var press=smoothstep(0.,7.,swing_age)
+  var pivot=foot-Vector2(0,height*.5)
+  var tilt=.12-.74*press
+  var thrust=Vector2(-10.*smoothstep(-6.,1.,swing_age),0)
+  if int(f.actor.id)==3:
+   var palms=b.drawings.Q.spell(12,height,false)
+   h.draw_set_transform(pivot+thrust,tilt)
+   b.drawings.Q.draw(h,palms,Vector2(0,height*.5))
+   h.draw_set_transform_matrix(Transform2D.IDENTITY)
+  else:
+   var arm=frames[6]
+   var anchor=arm[1]-Vector2(0,175)
+   h.draw_set_transform(pivot+thrust,tilt,Vector2.ONE*scale)
+   h.draw_texture(arm[0],-anchor)
+   # Near arm leads the far palm in the opening costume.
+   var shape=PackedVector2Array([Vector2(77,134),Vector2(103,134),Vector2(121,153),Vector2(153,155),Vector2(175,160),Vector2(175,189),Vector2(130,189),Vector2(119,176),Vector2(77,166)])
+   var uv=PackedVector2Array()
+   for i in shape.size():
+    uv.append(shape[i]/arm[0].get_size())
+    shape[i]+=Vector2(40,19)-anchor
+   h.draw_polygon(shape,PackedColorArray([Color.WHITE]),uv,arm[0])
+   h.draw_set_transform_matrix(Transform2D.IDENTITY)
+  var spark=pivot+thrust+Vector2(-height*.41,0).rotated(tilt)
+  h.skin.glow(spark.x,spark.y,37.,Color(1,.44,.04,smoothstep(-5.,0.,swing_age)*(1.-smoothstep(2.,10.,swing_age))))
  else:
   sprite(h,frames[pose],foot,scale)
  wind(h,foot,t,true,breeze)
  var ignition=smoothstep(28.,52.,t)*(1.-smoothstep(61.,71.,t))
- fire(h,hand,t,33.+61.*smoothstep(28.,61.,t),ignition)
+ # Build the flame just beyond the fingers so the seal remains visible.
+ var spark_size=height*(.2+.39*smoothstep(28.,61.,t))
+ hand+=Vector2(-.46,-.12)*spark_size
+ fire(h,hand,t,spark_size,ignition)
  for i in 31:
   var k=fposmod(t*.031+i*.617,1.)
   var ember=hand+Vector2.from_angle(i*2.4+t*.051)*k*56.-Vector2(0,12.)
   h.draw_circle(ember,1.6,Color(1,.79,.19,ignition*sin(k*PI)))
- var start=home-Vector2(24,lift+83.)
- if clock<=53. or clock>=170. or f.points.is_empty():return
- var bounds=Rect2(f.points[0][0],Vector2.ZERO)
- for point in f.points:bounds=bounds.expand(point[0])
- var center=bounds.get_center()
- var radius=bounds.size*.5+Vector2(101.,85.)
- radius.x=clampf(radius.x,55.,maxf(55.,center.x-58.))
- radius.y=clampf(radius.y,45.,maxf(45.,minf(center.y-155.,562.-center.y)))
- var apex=Vector2(center.x+radius.x*.48,148.)
- var theta=-.60
- var entry=center+radius*Vector2.from_angle(theta)
- var tangent=radius*Vector2(sin(theta),-cos(theta))*TAU/54.
- var big:Vector2
- var velocity:Vector2
- if clock<70.:
-  var v=clampf((clock-55.)/15.,0.,1.)
-  var c1=start+Vector2(-72.,71.)
-  var c2=entry-tangent*4.
-  big=start.bezier_interpolate(c1,c2,entry,v)
-  velocity=start.bezier_derivative(c1,c2,entry,v)
- elif clock<124.:
-  theta-=TAU*(clock-70.)/54.
-  big=center+radius*Vector2.from_angle(theta)
-  velocity=radius*Vector2(sin(theta),-cos(theta))
- else:
-  var v=clampf((clock-124.)/15.,0.,1.)
-  var c1=entry+tangent*5.
-  big=entry.bezier_interpolate(c1,apex,apex,v)
-  velocity=entry.bezier_derivative(c1,apex,apex,minf(v,.999))
- var hatch=smoothstep(55.,68.,clock)
- var fork=smoothstep(138.,147.,clock)
- var axis=Vector2(-.62,1.)
- var dive_angle=(-axis).angle()
- var pitch=lerp_angle((-velocity).angle(),dive_angle,smoothstep(132.,140.,clock))
- var bank=1.-2.*smoothstep(-.24,.24,velocity.normalized().x) if clock>=70. and clock<124. else 1.
- if absf(bank)<.78:bank=-.78 if bank<0. else .78
- var burst=sin(PI*smoothstep(53.,68.,clock))
- h.skin.glow(big.x,big.y,130.,Color(1,.76,.23,burst))
- if clock<147.:
-  var col=[2,1,0,5,0,1,2,3,2][int(clock/2.45)%9]
-  if absf(velocity.normalized().x)<.35 or clock>=133.:col=4
-  var alpha=1.-fork
-  var depth=smoothstep(-1.,1.,sin(theta))
-  var size=hatch*lerpf(lerpf(.42,.54,depth),.225,smoothstep(133.,147.,clock))
-  h.skin.glow(big.x,big.y,123.,Color(1,.28,.03,hatch*alpha*.87))
-  for layer in [2,1]:
-   var flicker=Vector2(sin(clock*.55+layer)*4.+4.,-6.+cos(clock*.38)*3.)*layer
-   sprite(h,birds[col],big+flicker,size*1.03,pitch,.19*alpha,bank)
-  sprite(h,birds[col],big,size,pitch,.89*alpha,bank)
-  for i in 32:
-   var u=fposmod(i*.617+clock*.044,1.)
-   var mote=big+Vector2(333.*u,71.*sin(i*2.4)-145.*u).rotated(pitch)*size
-   h.draw_circle(mote,(1.-u)*2.4,Color(1,.54+.4*u,.12,alpha*hatch*sin(PI*u)),true,-1,true)
- if clock<=138.:return
- # Spread along the crest before diving. Every lane uses the same axis.
- var spread=smoothstep(138.,149.,clock)
- var progress=maxf(0.,(clock-149.)/19.)
- var strength=fork*(1.-smoothstep(166.,170.,clock))
- var wing=[4,2,1,0,1,2,4][clampi(int((clock-139.)/4.),0,6)]
- for point in f.points:
-  var goal:Vector2=point[0]
-  var travel=axis*(goal.y-apex.y)
-  var lane=apex.lerp(goal-travel,spread)
-  var q=lane+travel*progress*progress
-  h.skin.glow(q.x,q.y,79.,Color(1,.49,.05,strength*.63))
-  for k in range(5,0,-1):
-   var dt=maxf(0.,progress-k*.03)
-   fire(h,lane+travel*dt*dt,clock+k,48.-k*4.,.26*(1.-k*.13)*strength*minf(progress*4.,1.))
-  sprite(h,birds[wing],q,.225,dive_angle,strength)
+ var start=home-Vector2(48,lift+78.)
+ if t<=53. or f.points.is_empty():return
+ if tick>=first:impact(b,h,f,tick)
+ if tick>=f.hits[1]+2.:return
+ var launch=start+Vector2(-154.,-21.)
+ var charge=smoothstep(53.,77.,t)
+ var travel=clampf((tick-LAUNCH)*TRAVEL/(first-LAUNCH),0.,TRAVEL)
+ var beak=flight(launch,f.ground,f.radius,travel)
+ if t<LAUNCH:beak=start.lerp(launch,charge)-Vector2(0.,sin(charge*PI)*9.)
+ var direction=(flight(launch,f.ground,f.radius,travel+.01)-flight(launch,f.ground,f.radius,travel-.01)).normalized()
+ var pitch=(-direction).angle()-.325
+ var hatch=smoothstep(53.,78.,t)
+ var alpha=1.-smoothstep(first+1.,f.hits[1]+2.,tick)
+ var depth=sin(PI*clampf((travel-20.)/44.,0.,1.))
+ var size=hatch*(.49+.12*depth-.13*smoothstep(64.,80.,travel)+.32*smoothstep(80.,92.,travel))
+ # Sparks linger on the actual curved path, including the ascent.
+ for j in range(1,31):
+  var delay=j*.38
+  if travel<delay:break
+  var q=flight(launch,f.ground,f.radius,travel-delay)
+  q+=Vector2(sin(j*7.+t*.35),cos(j*5.+t*.27))*delay*1.6
+  h.draw_circle(q,4.-j*.115,Color(1,.47+.32*sin(j),.06,alpha*(1.-j/31.)),true,-1,true)
+ var big=beak-Vector2(-117.,-40.).rotated(pitch)*size
+ var col=[2,1,0,5,0,1,2,3,2][int(t/2.)%9] if travel<81. else 2
+ h.skin.glow(big.x,big.y,144.,Color(1,.28,.03,hatch*alpha*.81))
+ sprite(h,birds[col],big,size,pitch,alpha)
+ for i in 48:
+  var life=fposmod(i*.617+t*.051,1.)
+  var mote=big+Vector2(355.*life,90.*sin(i*2.4)-128.*life).rotated(pitch)*size
+  h.draw_circle(mote,(1.-life)*3.,Color(1,.54+.4*life,.12,alpha*hatch*sin(PI*life)),true,-1,true)
 
 var curse_frames=[]
 const SEAL_FEET=[Vector2(248,490),Vector2(754,490),Vector2(1257,490),
  Vector2(248,1004),Vector2(754,1004),Vector2(1257,1004)]
-const GRIP=17.
+const GRIP=26.
 
 # Draw a sprite layer in atlas coordinates, keeping the source textures intact.
 func layer_piece(h,tex,outline,offset,scale):
@@ -217,6 +294,9 @@ func curse_pose(b,h,a,home,height,t,first,pointing=false):
   push=smoothstep(-55.,-49.,age)
   pull=0.
  var pos=home+Vector2(-5.*push+5.*pull,0)
+ if int(a.id)==3:
+  b.drawings.draw(h,3,[16,12,13][pose],pos,height)
+  return
  var frame=curse_frames[pose+(3 if int(a.id)==1 else 0)]
  var grip=pose==2
  var early=int(a.id)==1
@@ -259,13 +339,13 @@ func curse_fire(b,h,f,t,front):
  prepare(b)
  var first=float(f.hits[0])
  var age=t-first
- var seal=smoothstep(-GRIP,-2.,age)
+ var seal=smoothstep(-GRIP,-7.,age)
  var growth=smoothstep(first*.32,first*.74,t)
  if growth<=0.:return
  for point in f.points:
   var p:Vector2=point[0]
   if age<0.:
-   var radius=lerpf(103.,6.,seal)
+   var radius=lerpf(103.,0.,seal)
    var base=p+Vector2(0,38.*(1.-seal))
    for i in 24:
     var angle=TAU*i/24.+t*.037+seal*1.3
@@ -273,7 +353,7 @@ func curse_fire(b,h,f,t,front):
     var ignition=smoothstep(0.,.24,growth-.74*minf(i,24-i)/12.)
     var q=base+Vector2(cos(angle),sin(angle)*.39)*radius
     var size=(62.+18.*sin(i*2.4+t*.21)+26.*growth+9.*cos(i*3.1-t*.34))*ignition
-    fire(h,q,t+i*3,size,ignition*(.72-.36*seal))
+    fire(h,q,t+i*3,size*(1.-.81*seal),ignition*(.72-.55*seal))
     for j in 2:
      var k=fposmod(i*.617+j*.51+t*.033,1.)
      var ember=q+Vector2(12.*sin(k*4.+i),-104.*k)*ignition*(1.-seal)

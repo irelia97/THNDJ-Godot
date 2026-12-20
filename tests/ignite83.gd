@@ -21,6 +21,8 @@ func run():
  b.state.who=0
  b.ring.reset(g)
  b.tracks.clear()
+ b.pending_views.clear()
+ b.pending_turns.clear()
  b.events.clear()
  b.elapsed=0.
  var foe=b.state.foes[0]
@@ -47,6 +49,9 @@ func run():
  assert(b.slots.any(func(s):return s.visible and s.texture==fire))
  assert(b.burn_visible(foe))
  b.sequence(hero,[foe],skill,true)
+ assert(b.burn_visible(foe))
+ # The second hit still has a scheduled pre-impact view. Dispel after it lands.
+ b.elapsed=b.next_tick()/40.
  assert(b.burn_visible(foe))
  b.ai.remove_state(foe,"22")
  assert(not b.burn_visible(foe))

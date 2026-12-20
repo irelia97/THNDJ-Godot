@@ -1,0 +1,131 @@
+{
+  "electric": {
+    "source": {
+      "repo": "inakiDvl/particles",
+      "sha": "3a50958fa482199157abfa93f8e00a42ef5c7454"
+    },
+    "path": "Assets/particle systems/electric.prefab",
+    "layers": [
+      {
+        "label": "electric",
+        "tex": "electric beam",
+        "replaced": []
+      }
+    ],
+    "original_count": 1
+  },
+  "fire": {
+    "source": {
+      "repo": "inakiDvl/particles",
+      "sha": "3a50958fa482199157abfa93f8e00a42ef5c7454"
+    },
+    "path": "Assets/particle systems/fire.prefab",
+    "layers": [
+      {
+        "label": "fire",
+        "tex": "fire",
+        "replaced": []
+      }
+    ],
+    "original_count": 1
+  },
+  "Fireball": {
+    "source": {
+      "repo": "KenseiTheOne/vfx-showcase",
+      "sha": "fd9ea5ef88a77b35dc4a7d85ee85213c167c02bb"
+    },
+    "path": "Assets/VfxShowcase/Prefabs/Fireball.prefab",
+    "layers": [
+      {
+        "label": "HotCore",
+        "tex": "T_Glow",
+        "replaced": []
+      },
+      {
+        "label": "FireTrail",
+        "tex": "T_FirePuff_8x8",
+        "replaced": [
+          "UVModule",
+          "CustomDataModule"
+        ]
+      },
+      {
+        "label": "Glow",
+        "tex": "T_Glow",
+        "replaced": []
+      },
+      {
+        "label": "Sparks",
+        "tex": "T_Glow",
+        "replaced": []
+      },
+      {
+        "label": "Core",
+        "tex": "T_FirePuff_8x8",
+        "replaced": [
+          "UVModule",
+          "CustomDataModule"
+        ]
+      }
+    ],
+    "original_count": 8
+  },
+  "Explosion": {
+    "source": {
+      "repo": "KenseiTheOne/vfx-showcase",
+      "sha": "fd9ea5ef88a77b35dc4a7d85ee85213c167c02bb"
+    },
+    "path": "Assets/VfxShowcase/Prefabs/Explosion.prefab",
+    "layers": [
+      {
+        "label": "Smoke",
+        "tex": "T_Smoke",
+        "replaced": [
+          "UVModule",
+          "ClampVelocityModule",
+          "NoiseModule"
+        ]
+      },
+      {
+        "label": "Dust",
+        "tex": "T_Smoke",
+        "replaced": [
+          "UVModule",
+          "ClampVelocityModule"
+        ]
+      },
+      {
+        "label": "Flash",
+        "tex": "T_Glow",
+        "replaced": []
+      },
+      {
+        "label": "Fireballs",
+        "tex": "T_FireBurst_8x8",
+        "replaced": [
+          "UVModule",
+          "ClampVelocityModule",
+          "CustomDataModule"
+        ]
+      },
+      {
+        "label": "FireLicks",
+        "tex": "T_FirePuff_8x8",
+        "replaced": [
+          "UVModule",
+          "ClampVelocityModule",
+          "CustomDataModule"
+        ]
+      },
+      {
+        "label": "Embers",
+        "tex": "T_Glow",
+        "replaced": [
+          "ClampVelocityModule",
+          "CollisionModule"
+        ]
+      }
+    ],
+    "original_count": 9
+  }
+}

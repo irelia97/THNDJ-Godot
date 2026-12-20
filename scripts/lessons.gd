@@ -1,5 +1,6 @@
 extends RefCounted
 var db=JSON.parse_string(FileAccess.get_file_as_string("res://assets/lessons.json"))
+var awakening=preload("res://scripts/awakening.gd").new()
 var actor=0
 var cursor=0
 
@@ -9,21 +10,18 @@ func open(g,scene,menu=false):
  actor=0
  cursor=0
  g.mode=scene
+ if scene=="talents":awakening.open(g,true)
  g.stop_repeat()
 
 func choices(g):
  var rows=[]
- if g.mode=="assists":
-  for i in db.assists.size():
-   if g.combat.state.unlocked_assists.get(str(i),false):rows.append(i)
- else:
-  for i in g.sys.db.talents.size():
-   var t=g.sys.db.talents[i]
-   # Only tier one is reachable with the initial three points (script 243).
-   if t[2]==1 and db.trees[t[0]]==actor+1:rows.append(i)
+ for i in db.assists.size():
+  if g.combat.state.unlocked_assists.get(str(i),false):rows.append(i)
  return rows
 
 func input(g,k,step,ok):
+ g.hud.queue_redraw()
+ if step:g.effect("cursor_se")
  if k==KEY_ESCAPE:
   if from_menu:
    g.mode="systems"
@@ -32,50 +30,75 @@ func input(g,k,step,ok):
   return
  if k in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]:
   actor=posmod(actor+step,g.combat.members().size())
-  cursor=0
   return
  var rows=choices(g)
  if rows.is_empty():return
  cursor=posmod(cursor+step,rows.size())
  if not ok:return
  var s=g.combat.state
- var id=str(g.combat.members()[actor])
  var index=rows[cursor]
- if g.mode=="talents":
-  var t=g.sys.db.talents[index]
-  g.kit.teach(index,actor)
- else:
-  if not s.has("assists"):s.assists=[-1,-1,-1,-1]
-  var previous=s.assists.find_custom(func(v):return int(v)==index)
-  if previous>=0:s.assists[previous]=-1
-  if previous!=actor:s.assists[actor]=index
+ if not s.has("assists"):s.assists=[-1,-1,-1,-1]
+ var previous=s.assists.find_custom(func(v):return int(v)==index)
+ if previous>=0:s.assists[previous]=-1
+ if previous!=actor:s.assists[actor]=index
+ g.effect("cancel_se" if previous==actor else "decision_se")
+
+func seat(i):
+ return Rect2(77,191+i*89,374,77)
+func aid(i):
+ return Rect2(494,147+i*60,334,52)
+const ACTION=Rect2(496,521,328,55)
+func pointer(g,pos):
+ for i in g.combat.members().size():
+  if seat(i).has_point(pos):actor=i
+ for i in choices(g).size():
+  if aid(i).has_point(pos):cursor=i
+ if ACTION.has_point(pos):g.player_key(KEY_ENTER)
+ g.hud.queue_redraw()
+ return true
 
 func draw(g,h):
- var s=g.combat.state
- var id=str(g.combat.members()[actor])
- var rows=choices(g)
  var ui=h.moon
- var sub=g.texts.unit(g.combat.stats(actor))
- if g.mode=="talents":sub+="      TP    %d"%s.tp[id]
- ui.title(g.texts.ui(g.mode),sub,ui.label("talent_help" if g.mode=="talents" else "aid_help"),590)
- if rows.is_empty():h.txt(102,190,ui.label("locked"),22,h.DIM)
+ var slots=g.combat.state.get("assists",[])
+ var rows=choices(g)
+ ui.title(g.texts.ui(g.mode),"","↑↓ 选择援护    ←→ 切换角色    Enter 装备或卸下    Esc 返回",0)
+ ui.plate(56,110,416,501)
+ h.txt(88,159,"队伍配置",24,h.GOLD,h.serif)
+ h.rule(88,174,350)
+ for i in g.combat.members().size():
+  var rect=seat(i)
+  var y=rect.position.y
+  var unit=g.combat.stats(i)
+  var support=int(slots[i]) if i<slots.size() else -1
+  if i==actor:h.skin.ribbon(77,y,374,77,h.skin.red,true)
+  else:h.box(98,y+80,332,1,Color("34475c"))
+  g.combat.ring.face(h,unit,Vector2(130,y+38),27)
+  ui.fit(g.texts.unit(unit),176,y+33,242,20)
+  var caption=g.texts.text("assist/%d/name"%support,db.assists[support].name) if support>=0 and support<db.assists.size() else "未装备"
+  ui.fit(caption,176,y+59,239,16,h.GOLD if support>=0 else h.DIM)
+ ui.plate(484,110,738,501)
+ if rows.is_empty():
+  ui.fit(ui.label("locked"),526,204,600)
+  return
  for i in rows.size():
   var n=rows[i]
-  var label=""
-  var desc=""
-  if g.mode=="talents":
-   var t=g.sys.db.talents[n]
-   var rank=s.get("talents",{}).get(id,{}).get(t[1],0)
-   label=g.texts.text("talent/%d/type"%n,t[0])+"    "+g.texts.text("talent/%d/name"%n,t[1])+"    %d / %d"%[rank,t[3]]
-   desc=g.texts.text("talent/%d/description"%n,t[4])
-  else:
-   label=g.texts.text("assist/%d/name"%n,db.assists[n].name)
-   desc=g.texts.text("assist/%d/desc"%n,db.assists[n].desc)
-   var slot=s.get("assists",[]).find_custom(func(v):return int(v)==n)
-   if slot>=0 and slot<g.combat.members().size():label+="    "+g.texts.unit(g.combat.stats(slot))
-  ui.row(77,150+i*67,478,label,i==cursor,"","",54)
-  if i==cursor:
-   ui.fit(label,648,178,518,22,h.GOLD)
-   h.rule(648,210,510)
-   ui.body(desc,648,257,509,20,9)
-   h.skin.drift(680,381,422,127,15)
+  var equipped=slots.find_custom(func(v):return int(v)==n)
+  var tail="待命"
+  if equipped>=0 and equipped<g.combat.members().size():tail=g.texts.unit(g.combat.stats(equipped))
+  ui.row(494,aid(i).position.y,334,g.texts.text("assist/%d/name"%n,db.assists[n].name),i==cursor,tail,"",52)
+ var n=rows[cursor]
+ var row=db.assists[n]
+ var owner=slots.find_custom(func(v):return int(v)==n)
+ var art=h.portraits.portrait(g,["003","005"][n])
+ var frame=Rect2(852,148,344,414)
+ h.draw_texture_rect_region(art[0],frame,art[1])
+ h.draw_rect(frame,h.GOLD,false,1.5)
+ for p in [frame.position,frame.end,Vector2(852,562),Vector2(1196,148)]:h.skin.star(p.x,p.y,7,h.GOLD)
+ h.skin.butterfly(1024,562,12,-.3)
+ ui.fit(g.texts.text("assist/%d/name"%n,row.name),517,329,297,27,h.GOLD)
+ h.rule(517,348,284)
+ h.txt(518,387,"全队生效" if row.party else "仅装备者生效",17,Color("8cead6"))
+ ui.body(g.texts.text("assist/%d/desc"%n,row.desc),518,429,291,19,3)
+ h.skin.ribbon(496,521,328,55,h.skin.red,true)
+ var label="卸下援护" if owner==actor else ("转交给" if owner>=0 else "装备给")+g.texts.unit(g.combat.stats(actor))
+ h.draw_string(h.font,Vector2(496,555),label,1,328,19,h.PAPER)

@@ -115,8 +115,14 @@ func run():
  assert(s.titles==ref.end.titles and s.unlocked_assists==ref.end.assists)
  print("Continuous chapter OK ",keys," confirmations V25=",s.variables["25"])
  print("Troop 27 continuous replay OK ",commands," commands ",hits," boss hits ",damage," party hits")
+ while g.hud.achievement_visible():
+  g.hud.tick_achievements(2.)
+  g.player_key(KEY_ENTER)
  g.key(KEY_V)
  assert(g.mode=="gallery" and s.gallery.size()==5)
+ while g.hud.achievement_visible():
+  g.hud.tick_achievements(2.)
+  g.player_key(KEY_ENTER)
  g.key(KEY_ENTER)
  assert(g.gallery_full)
  g.key(KEY_ESCAPE)

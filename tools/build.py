@@ -190,7 +190,7 @@ def node(i,e,p,title,t=0):
   if b==411:
    if stack[-1][0]=='var':stack[-1][-1]=not stack[-1][-1]
    else:stack[-1][1]=1-stack[-1][1]
-  if l in ('002/22/1','010/11/1','029/1/1','030/4/1','029/8/1') and b==355:
+  if b==355 and (l in ('002/22/1','010/11/1','029/1/1','030/4/1','029/8/1') or (l.startswith('023/4/') and v[0]=='auto_save')):
    code=v[0]
    op=None
    if l=='029/8/1':
@@ -227,7 +227,8 @@ def node(i,e,p,title,t=0):
     value=[v[0],moves,v[1]['skippable']]
    ops.setdefault(len(seq),[]).append([k,b,value,[x[:] for x in stack],''])
   if b==412:stack.pop()
-  if b==355 and re.fullmatch(r'get_task\([3-79]\)',v[0]):
+  if b==355 and (re.fullmatch(r'get_task\([3-79]\)',v[0]) or
+                 (v[0]=='$scene = Scene_Task.new' and l not in ('002/22/1','017/2/1'))):
    ops.setdefault(len(seq),[]).append([k,b,v,[x[:] for x in stack],''])
   if l=="002/22/1" and k in (209,211,213,215):
    assert b==355 and v[0] in ('$scene = Scene_Task.new','get_task(1)','get_task(2)')
@@ -336,6 +337,11 @@ from staging import staging
 staging(route,pic,put)
 from systems import export
 export(put,pic)
+import award_assets
+award_assets.export(game/"Graphics",read("脚本文本/291-★称号定义.txt").decode("utf8"),out)
+# MOD 214: save list, cursor and party medallions. sync_hd processes these before play.
+for key,src in {"scene":"Windowskins/Scene_Load","row":"Windowskins/Window_SaveList","cursor":"Windowskins/Window_File","1":"Battlers/藤原 妹红_f","2":"Battlers/蓬莱山 辉夜_f","3":"Battlers/魂魄 妖梦_f"}.items():
+ put("save_"+key+".png",read("graphics/"+src+".png"))
 from audit import audit
 audit()
 import command_data

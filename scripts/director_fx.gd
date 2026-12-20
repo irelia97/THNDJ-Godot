@@ -58,7 +58,7 @@ func falling(h,field,t,a):
   petal(h,p,phase,item[3]*(.77+.23*cos(phase*1.7)),a*(.47+.39*item[3]/8.))
 
 func scatter(h,q,angle,c,age):
- if age<0. or age>=11.:return
+ if age<0. or age>=10.94:return
  var u=age/11.
  var d=Vector2.from_angle(angle)
  var normal=d.orthogonal()
@@ -69,7 +69,8 @@ func scatter(h,q,angle,c,age):
   var pos=q+d*x*90.+v*u*(2.-u)
   var axis=v.normalized()*(1.-u)
   var shard=PackedVector2Array([pos+axis*13.,pos+axis.orthogonal()*3.,pos-axis*6.,pos-axis.orthogonal()*3.])
-  h.draw_colored_polygon(shard,Color(c.lerp(Color.WHITE,.65),1.-u))
+  var shade=Color(c.lerp(Color.WHITE,.65),1.-u)
+  RenderingServer.canvas_item_add_triangle_array(h.get_canvas_item(),PackedInt32Array([0,1,2,0,2,3]),shard,PackedColorArray([shade,shade,shade,shade]))
   if i%3==0:h.draw_circle(pos,2.8*(1.-u),Color(1,1,1,1.-u),true,-1,true)
 
 func background(b,h,f,t,a):
@@ -81,7 +82,7 @@ func background(b,h,f,t,a):
  h.draw_rect(Rect2(0,0,1280,720),Color(.047,.009,.092,dark*a))
  if f.id<317:return
  if f.id==317:
-  falling(h,f.petals,t,a*(1.-smoothstep(145.,181.,t)))
+  falling(h,f.petals,t,a*(1.-smoothstep(f.hits[0]-35.,f.hits[0],t)))
   return
  if f.id==318:a*=smoothstep(12.,35.,t)
  for i in 88:
@@ -89,15 +90,79 @@ func background(b,h,f,t,a):
   var y=fposmod(i*82.87+t*(1.6+i%5*.45),750.)-15.
   petal(h,Vector2(x,y),i+t*.063,3.+i%6,a*.73)
 
-# Pose coordinates are measured from the sole in the original dojo sheets.
-func crouch(b,h,f,home,u):
- var scale=b.foe_scale(f.actor)
- h.draw_set_transform(home,0.,Vector2.ONE*scale)
- var pull=smoothstep(.61,.94,u)
- var hips=b.lights.iaido.lower(h,b.poses.dojo(1),Vector2(171,576),1.,u,pull)
+# Bounds, floor pivot, guard or blade tip, native reference height.
+# Q版剑士，各帧分别标出脚底及刀尖、手掌或鞘口。
+const CELLS=[
+ [Rect2(76,0,444,599),Vector2(342,594),Vector2(384,365),584.],
+ [Rect2(681,59,449,523),Vector2(916,577),Vector2(990,390),584.],
+ [Rect2(681,59,449,523),Vector2(916,577),Vector2(990,390),584.],
+ [Rect2(999,9,246,306),Vector2(1092,311),Vector2(1236,42),297.],
+ [Rect2(29,319,338,301),Vector2(149,615),Vector2(363,481),297.],
+ [Rect2(371,321,246,299),Vector2(472,615),Vector2(607,612),297.],
+ [Rect2(682,320,217,300),Vector2(777,615),Vector2(887,447),297.],
+ [Rect2(965,323,250,297),Vector2(1114,615),Vector2(1192,453),297.],
+ [Rect2(25,694,325,209),Vector2(177,799),Vector2(209,731),297.],
+ [Rect2(374,623,215,309),Vector2(471,926),Vector2(570,673),297.],
+ [Rect2(670,624,225,308),Vector2(773,926),Vector2(874,762),297.],
+ [Rect2(970,629,263,303),Vector2(1077,926),Vector2(1223,642),297.],
+ [Rect2(24,946,337,300),Vector2(132,1240),Vector2(353,1113),297.],
+ [Rect2(366,935,192,311),Vector2(471,1240),Vector2(496,1129),297.],
+ [Rect2(655,969,235,277),Vector2(767,1240),Vector2(798,1184),297.],
+ [Rect2(986,934,190,312),Vector2(1095,1240),Vector2(1103,1115),297.],
+ [Rect2(615,895,635,266),Vector2(935,1157),Vector2(956,1131),584.]]
+const FALLEN=16
+const ATTACK=[0,3,4,5]
+static var atlas:Texture2D
+static var ready_atlas:Texture2D
+static func sheet_for(i):
+ if i in [0,1,2,FALLEN]:
+  if not ready_atlas:
+   var im=preload("res://scripts/hd_image.gd").art("res://art/battle/director_ready.png")
+   im.fix_alpha_edges()
+   im.generate_mipmaps()
+   ready_atlas=ImageTexture.create_from_image(im)
+  return ready_atlas
+ if not atlas:
+  var sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/qdirect.png")
+  sheet.fix_alpha_edges()
+  sheet.generate_mipmaps()
+  atlas=ImageTexture.create_from_image(sheet)
+ return atlas
+static func sample(i,height):
+ var cell=CELLS[i]
+ var region=cell[0]
+ return [sheet_for(i),region.size*height/cell[3],(cell[1].x-region.position.x)/region.size.x,false,region]
+
+func frame(h,i,p,height,face=1.,opacity=1.,angle=0.,breath=0.):
+ var cell=CELLS[i]
+ var tr=Transform2D(angle,p).scaled_local(Vector2(face,1.-breath*.018)*height/cell[3])
+ h.draw_set_transform_matrix(tr)
+ h.draw_texture_rect_region(sheet_for(i),Rect2(cell[0].position-cell[1],cell[0].size),cell[0],Color(1,1,1,opacity))
  h.draw_set_transform_matrix(Transform2D.IDENTITY)
- if f.actor.effects.has("28"):edge(h,home+(hips+Vector2(-146.-19.*pull,-174))*scale,b.elapsed*40.)
- return home+(hips+Vector2(-25.+35.*pull,-223.-6.*pull))*scale
+ return tr*(cell[2]-cell[1])
+
+func guard(b,h,a,p,height,hurt,tint,slot_id):
+ var phase=.5-.5*cos(b.g.idle_seconds*3.65)
+ var pose=0
+ var skill=b.foe_cast(slot_id)
+ if skill:pose=1 if skill in [314,315] else 6
+ for action in b.stationary:
+  if is_same(action[0],a):
+   var t=b.elapsed*40.-action[1]
+   if t>=-6. and t<11.:pose=3 if t< -1. else 4 if t<5. else 5
+ if hurt:pose=14 if b.shown_hp(slot_id)>0 and b.hit_age(slot_id)>=7. else 7
+ var tip=frame(h,pose,p,height,1.,1.,0.,phase if pose==0 else 0.)
+ if tint.a>0.:
+  var cell=CELLS[pose]
+  var rect=Rect2(p+(cell[0].position-cell[1])*height/cell[3],cell[0].size*height/cell[3])
+  h.draw_texture_rect_region(b.mask_for(sheet_for(pose)),rect,cell[0],tint)
+ if b.shown_unit(slot_id).effects.has("28") and not hurt:edge(h,tip,b.g.idle_seconds*40.)
+
+func crouch(b,h,f,home,u):
+ var size=b.foe_height(f.actor)
+ var tip=frame(h,1,home+Vector2(2.,1.)*smoothstep(.15,.95,u),size)
+ if f.actor.effects.has("28"):edge(h,tip,b.elapsed*40.)
+ return tip
 
 # The sword turns at the guard. Horizontal cuts travel through depth and
 # diagonals move above or below the wrists without rocking the whole sprite.
@@ -126,47 +191,18 @@ func motion(kinds,beats,t):
    return Transform2D(lerpf(start.get_rotation(),finish.get_rotation(),u),grip).translated_local(-GRIP)
   if age<=3. or i==kinds.size()-1:return cut_transform(kinds[i],age)
 
-func piece(h,tex,points):
- var uv=PackedVector2Array()
- for pt in points:uv.append(pt/tex.get_size())
- h.draw_polygon(PackedVector2Array(points),PackedColorArray([Color.WHITE]),uv,tex)
-
-func sleeve(h,shoulder,wrist,back):
- var d=(wrist-shoulder).normalized()
- var n=Vector2(-d.y,d.x)
- var elbow=shoulder.lerp(wrist,.46)+Vector2(-8.,21.)
- var tint=Color("64668e" if back else "989dd2")
- var hem=elbow+Vector2(-29,46)
- var shape=PackedVector2Array([shoulder-n*24.,elbow-n*33.,wrist-n*17.,wrist+n*20.,hem,shoulder+n*32.])
- shape=Geometry2D.convex_hull(shape)
- shape.resize(shape.size()-1)
- h.draw_colored_polygon(shape,tint)
- h.draw_polyline(shape,Color("322948"),3.,true)
- for point in [shoulder-n*21.,wrist-n*15.]:
-  h.draw_colored_polygon(PackedVector2Array([point,elbow-n*29.,elbow+n*4.]),tint.lightened(.37))
- h.draw_colored_polygon(PackedVector2Array([hem,elbow+n*12.,wrist+n*14.]),tint.darkened(.24))
- h.draw_circle(shoulder,25.,tint,true,-1,true)
-
 func swing(b,h,f,home,kinds,beats,t,face=1.):
- var tex=b.poses.dojo(3)
- var scale=b.foe_scale(f.actor)
- var base=Transform2D(0.,home).scaled_local(Vector2(face,1.)*scale).translated_local(-Vector2(191,535))
- var move=motion(kinds,beats,t)
+ var nearest=0
+ for j in beats.size():
+  if absf(t-beats[j])<absf(t-beats[nearest]):nearest=j
+ var phase=t-beats[nearest]
+ var rising=kinds[nearest]==4
+ var idx=4 if absf(phase)<1.35 else (3 if (phase<0.)!=rising else 5)
+ if absf(phase)>=1.35 and absf(phase)<2.75:
+  idx=11 if (phase<0.)!=rising else 12
+ var end=frame(h,idx,home,b.foe_height(f.actor),face)
+ var base=Transform2D(0.,home).scaled_local(Vector2(face,1.)*b.foe_height(f.actor)/555.).translated_local(-Vector2(191,535))
  var waist=Vector2(192,348)
- var lean=clampf(((move*GRIP).x-285.)*.0012,-.16,.13)
- var tr=base*Transform2D(lean,waist).translated_local(-waist)
- h.draw_set_transform_matrix(base)
- h.draw_texture_rect_region(tex,Rect2(0,333,350,202),Rect2(0,333,350,202))
- h.draw_set_transform_matrix(tr)
- sleeve(h,Vector2(209,263),move*Vector2(315,274),true)
- # Leave the original head, shoulder and planted legs on the base layer.
- piece(h,tex,[Vector2(0,0),Vector2(340,0),Vector2(340,237),Vector2(243,248),Vector2(231,322),Vector2(239,350),Vector2(0,350)])
- sleeve(h,Vector2(182,273),move*Vector2(261,276),false)
- var weapon=tr*move
- h.draw_set_transform_matrix(weapon)
- piece(h,tex,[Vector2(241,284),Vector2(258,261),Vector2(285,259),Vector2(304,264),Vector2(319,253),Vector2(340,253),Vector2(354,240),Vector2(624,240),Vector2(624,307),Vector2(349,307),Vector2(344,291),Vector2(311,291),Vector2(307,285),Vector2(299,296),Vector2(262,296)])
- h.draw_set_transform_matrix(Transform2D.IDENTITY)
- var end=weapon*POINT
  if f.actor.effects.has("28"):edge(h,end,b.elapsed*40.)
  for i in beats.size():
   var beat=beats[i]
@@ -177,6 +213,7 @@ func swing(b,h,f,home,kinds,beats,t,face=1.):
    var past=motion(kinds,beats,maxf(beat-4.,t-(14-k)*.21))
    var tilt=clampf(((past*GRIP).x-285.)*.0012,-.16,.13)
    path.append(base*(waist+(past*POINT-waist).rotated(tilt)))
+  if i==nearest:path[-1]=end
   var lateral=kinds[i] in [1,2]
   b.lights.treasures.plume(h,path,17. if lateral else 12.,LILAC if lateral else ROSE,1.-smoothstep(1.,6.,age))
  return end
@@ -203,34 +240,28 @@ func cut(fx,h,p,angle,c,age,r,bend,hold=0.,impact=true):
  fx.slash(h,p,angle,c,age,r,bend,hold,false,true)
  if impact and age>=0. and age<9.:burst(h,p,c,r*.67,1.-age/9.)
 
+# qdirect 9/10 are hand gestures. Follow through low, guide the sword
+# back at the waist, then seat the guard on the scheduled sheath sound.
+static func sheath_pose(progress):
+ if progress<.24:return 5
+ if progress<1.:return 13
+ return 0
+
 func body(b,h,f,p,n,face=1.,angle=0.,opacity=1.,close=0.,plant=false):
- var tex=b.poses.dojo(n)
- var scale=b.foe_scale(f.actor)
- var tr=Transform2D(angle,p).scaled_local(Vector2(face,1.)*scale)
- var pivot=Vector2([0.,171.,193.,191.][n],tex.get_height())
- var tip=[Vector2.ZERO,Vector2(24,402),Vector2(375,4),Vector2(615,252)][n]
- h.draw_set_transform_matrix(tr)
- if plant:
-  h.draw_texture_rect_region(tex,Rect2(-pivot,Vector2(365,535)),Rect2(0,0,365,535))
-  var guard=Vector2(365,277)
-  var blade=tr*Transform2D(PI*.5,guard-pivot)
-  h.draw_set_transform_matrix(blade)
-  h.draw_texture_rect_region(tex,Rect2(0,-32,259,60),Rect2(365,245,259,60))
-  tip=guard+Vector2(12,254)
- elif n==1 and close>0.:
-  b.lights.iaido.lower(h,tex,pivot,1.,0.,1.-smoothstep(.06,1.,close))
- else:
-  h.draw_texture(tex,-pivot,Color(1,1,1,opacity))
- if n==1 and close>0.:
-  var eye=Vector2(204,202)-pivot
-  h.draw_circle(eye,18.,Color(1,.87,.77,close),true,-1,true)
-  h.draw_arc(eye-Vector2(0,10),17.,.36,2.83,12,Color(.19,.05,.16,close),4.,true)
- h.draw_set_transform_matrix(Transform2D.IDENTITY)
- var end=tr*(tip-pivot)
- if f.actor.effects.has("28") and (f.id!=317 or b.elapsed*40.-f.start>=f.hits[0]):edge(h,end,b.elapsed*40.)
- return end
+ var idx=[0,0,3,4][n]
+ if plant:idx=5
+ elif close>0.:idx=sheath_pose(close)
+ elif n==2 and f.id in [316,317,318,319]:idx=15 if b.elapsed*40.-f.start<7. else 6
+ var tip=frame(h,idx,p,b.foe_height(f.actor),face,opacity,angle*.28)
+ if f.actor.effects.has("28") and (f.id!=317 or b.elapsed*40.-f.start>=f.hits[0]):edge(h,tip,b.elapsed*40.)
+ return tip
 
 func spirit(b,h,a,p,alpha):
+ if a.actor and int(a.id) in [3,4,5]:
+  var height=b.body_height(a)
+  h.skin.glow(p.x,p.y,73.,Color(LILAC,.66*alpha))
+  b.drawings.draw(h,int(a.id),0,p+Vector2(0,height*.5),height,false,Color(.87,.78,1.,alpha*.71))
+  return
  var region=b.trial_region(a)
  if not region.has_area():return
  var size=region.size*b.body_height(a)/region.size.y
@@ -256,7 +287,7 @@ func pair(b,h,f,t):
  if dt>0.:p+=v.normalized()*dt*20.
  var alpha=smoothstep(-67.,-46.,dt)*(1.-smoothstep(0.,10.,dt))
  if alpha>.001:
-  var pitch=(-v).angle()
+  var pitch=(-v).angle()-.28
   var col=[0,1,2,3,2,1][int(t/3.)%6]
   for j in 14:
    var q=p+Vector2(13.*j,29.*sin(t*.32+j)).rotated(pitch)
@@ -288,8 +319,8 @@ func draw(b,h,f,t):
      if age< -7.:body(b,h,f,at,2)
      else:swing(b,h,f,at,[4,3],[-3.,5.],age)
    else:
-    var close=smoothstep(first+13.,last-4.,t) if t<last+13. else 0.
-    body(b,h,f,home,1,-1. if t<last+13. else 1.,-.08*close,1.,close)
+    var close=clampf((age-11.)/(last-first-11.),.001,1.)
+    body(b,h,f,home,1,-1. if t<last+13. else 1.,0.,1.,close)
     burst(h,home-Vector2(0,53),LILAC,74.,1.-smoothstep(11.,17.,age))
    for j in points.size():
     var q=points[j][0]
@@ -298,11 +329,13 @@ func draw(b,h,f,t):
     if age<0.:
      cut(fx,h,q,-.69,LILAC,age+5.,118.,-11.,0.,false)
     elif j in f.contacts[0]:
+     flower(h,q,age,45.)
      scatter(h,q,-.69,LILAC,age)
      burst(h,q,LILAC,107.,1.-smoothstep(0.,5.,age))
     if age>=1. and t<last:
      cut(fx,h,q,.71,ROSE,age-3.,121.,7.,last-first,false)
     if j in f.contacts[1] and t>=last:
+     flower(h,q,t-last,69.)
      scatter(h,q,.71,ROSE,t-last)
      burst(h,q,ROSE,140.,fade)
   315:
@@ -310,7 +343,7 @@ func draw(b,h,f,t):
     var guard=crouch(b,h,f,home,t/(first-4.))
     burst(h,guard,ROSE,42.,smoothstep(first-22.,first-9.,t))
    elif t>=last+5.:
-    var sheath=smoothstep(last+5.,last+20.,t)
+    var sheath=clampf((t-last-5.)/11.,.001,1.)
     body(b,h,f,home,1,1.,.13*(1.-sheath),1.,sheath)
     burst(h,home+Vector2(4,-42),ROSE,56.,1.-smoothstep(last+5.,last+12.,t))
    else:
@@ -323,11 +356,12 @@ func draw(b,h,f,t):
     var face=-1. if q.x>b.body_foot(f.targets[0]).x or i==8 else 1.
     for k in [2,1]:
      body(b,h,f,q-Vector2(face*k*18.,0),2 if age<-.7 else 3,face,.45*d.y*face,.25/k)
+    flower(h,q-Vector2(0,50),age*3.,38.)
     swing(b,h,f,q,[[3,4,1][i%3]],[0.],age*1.75,face)
    for i in f.hits.size():
     if 0 in f.contacts[i]:cut(fx,h,points[0][0],i*2.38 if i<8 else .05,ROSE if i%2 else LILAC,t-f.hits[i],91. if i<8 else 154.,sin(i)*35.)
   316:
-   var beats=[first-17.,f.hits[3]-17.,f.hits[6]-17.,last-7.]
+   var beats=[first-17.,f.hits[3]-17.,f.hits[6]-17.]
    if t<beats[0]-5.:
     var tip=body(b,h,f,home,2)
     var u=smoothstep(0.,31.,t)
@@ -336,23 +370,49 @@ func draw(b,h,f,t):
      var q=tip-Vector2(7,3)*k
      h.skin.glow(q.x,q.y,23.,Color(ROSE,smoothstep(31.+k,40.+k,t)))
    elif t<last+3.:
-    swing(b,h,f,home,[0,1,3,2],beats,t)
+    swing(b,h,f,home,[0,1,3],beats,t)
    else:body(b,h,f,home,1)
    for i in f.hits.size():
     var age=t-f.hits[i]
-    if age< -17. or age>11.:continue
+    var launch=beats[int(i/3)]
+    if t<launch or age>11.:continue
     for j in points.size():
      var q=points[j][0]
      var start=home+Vector2(74,-51)
      var dir=(q-start).angle()+[0.,-.13,.13,-1.38,-1.5,-1.68,-.91,-.71,-.58][i]
      if age<0.:
-      var p=start.lerp(q,1.+age/17.)
-      cut(fx,h,p,dir+PI/2.,ROSE if i%2 else LILAC,1.,48.+i%3*11.,32.)
-     elif j in f.contacts[i]:cut(fx,h,q,dir+PI/2.,ROSE,age,68.,29.)
+      var u=(t-launch)/(f.hits[i]-launch)
+      var bend=Vector2.from_angle(dir+PI/2.)*(i%3-1)*82.
+      var p=start.lerp(q,u)+bend*sin(PI*u)
+      for step in 5:
+       var v=maxf(0.,u-step*.031)
+       var tail=start.lerp(q,v)+bend*sin(PI*v)
+       h.skin.glow(tail.x,tail.y,30.-step*3.,Color(ROSE if i%2 else LILAC,.48-step*.08))
+      var tint=ROSE if i%2 else LILAC
+      var axis=dir+PI/2.
+      for k in 4:
+       var v=maxf(0.,u-k*.019)
+       var at=start.lerp(q,v)+bend*sin(PI*v)
+       var span=(36.+32.*v)*(1.-.1*k)
+       var trail=PackedVector2Array()
+       for m in 21:
+        var x=m*.1-1.
+        trail.append(at+Vector2(x*span,29.*x*x).rotated(axis))
+       h.draw_polyline(trail,Color(tint,.15-.03*k),10.-k,true)
+       if k==0:h.draw_polyline(trail,Color(tint.lightened(.65),.91),2.,true)
+      butterfly(h,p,t+i*2.,.37+.16*sin(PI*u))
+     elif j in f.contacts[i]:cut(fx,h,q,dir+PI/2.,ROSE if i%2 else LILAC,age,68.,29.)
   317:
+   # Keep the extended chant in the hand-raised pose before the blossom release.
+   t-=clampf(t-18.,0.,32.)
+   last-=32.
    var tip=body(b,h,f,home,2 if t<26. else 3,1.,-.17*(1.-smoothstep(19.,26.,t)),1.,0.,t>=26.)
    if t<26.:return
    burst(h,tip,ROSE,127.,1.-smoothstep(26.,40.,t))
+   for i in 9:
+    var dir=Vector2.from_angle(t*.046+i*TAU/9.)
+    var circle=tip+dir*Vector2(99.,29.)*smoothstep(26.,58.,t)*fade
+    butterfly(h,circle,t+i,.34*fade)
    for i in 145:
     var seed_data=f.petals[i]
     var duration=50.+seed_data[3]*3.
@@ -374,6 +434,10 @@ func draw(b,h,f,t):
    for j in points.size():
     var pull=smoothstep(j*3.,45.+j*3.,t)*(1.-smoothstep(last+5.,f.end-f.start,t))
     var q=points[j][0]-Vector2(98.*pull,8.*pull+18.*sin(PI*pull))
+    for k in 12:
+     var v=fposmod(k*.618+t*.028,1.)
+     var w=points[j][0].lerp(q,v)+Vector2(0,15.*sin(PI*v)*sin(k+t*.14))
+     h.skin.glow(w.x,w.y,18.,Color(LILAC,flow*sin(PI*v)*.4))
     spirit(b,h,f.targets[j],q,flow)
     for i in 8:
      var at=q+Vector2.from_angle(i*2.4)*Vector2(24.,39.)
@@ -413,7 +477,7 @@ func draw(b,h,f,t):
    var shatter=smoothstep(last,last+33.,t)
    var soul=q.lerp(ghost,rise*(1.-gather))-Vector2(0,16.*sin(PI*rise))
    spirit(b,h,f.targets[0],soul,rise*(1.-shatter))
-   var tip=home+Vector2(38,-112)
+   var tip=home+Vector2(42,-87)
    if t>=f.hits[4]+7.:
     var closure=smoothstep(f.hits[4]+7.,last-5.,t)
     body(b,h,f,home,1,1.,0.,1.,maxf(.01,closure))
@@ -425,6 +489,7 @@ func draw(b,h,f,t):
     var u=smoothstep(7.+i*2.,first+56.+i*2.,t)
     var d=Vector2.from_angle(a)
     var p=tip.lerp(soul+d*Vector2(141,123)*(1.-gather),u)
+    if u>.9:petal(h,p-d*19.,a+t*.09,6.,rise*(1.-gather))
     butterfly(h,p,t+i,(.4+.23*sin(a*3.))*rise*(1.-gather))
    for i in 5:
     var age=t-f.hits[i]

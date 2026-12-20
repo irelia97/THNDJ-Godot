@@ -21,10 +21,15 @@ func run():
    if not row[2].visible:continue
    assert(row[2].get_child(1).texture!=null)
    npcs+=1
+  if id==36:assert(g.chests.is_empty() and g.events.field.is_empty())
   for box in m.chests:
+   if id==36:continue # V25=25 tested by desert.gd
    var k=int(box[0]+box[1]*m.w)
    var around=[k-int(m.w),k+1,k-1,k+int(m.w)]
    var side=around.find_custom(func(c):return (float(c) in m.zone or c in m.zone) and not g.passages.rim(g,c) and g.at(c).distance_to(g.at(k))==1)
+   if side<0 and id==45:
+    # The rooftop is a separate connected component entered from Map049.
+    side=around.find_custom(func(c):return c>=0 and g.passages.maps[key].masks[c]!=15 and g.at(c).distance_to(g.at(k))==1)
    if side<0:
     assert(box[3]=="030/16/1" and g.chests.is_empty())
     print("Off-map conditional event ",box[3])
@@ -67,7 +72,7 @@ func run():
   print("Map ",key," ",m.name," checked ",opened," ",links)
   await process_frame
  print("Roundtrip counts ",opened," ",links," ",closed," ",npcs)
- assert(opened==44 and links==62 and closed==3)
+ assert(opened==48 and links==62 and closed==46)
  DirAccess.remove_absolute(g.SAVE)
  g.music.stop()
  g.bg.stop()

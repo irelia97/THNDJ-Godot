@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>直江津镇与荒漠 · 行走图预览</title>
+<style>
+body{background:#201e21;color:#fff0d7;font:16px/1.6 system-ui;margin:auto;width:min(1100px,95vw)}header,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}h1{font:600 clamp(22px,3vw,34px) serif}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:12px;margin:18px 0}figure{margin:0;background:linear-gradient(#987556,#e5c599 85%,#40322e 85%);border-radius:8px;text-align:center;overflow:hidden}canvas{display:block;width:100%;aspect-ratio:3/4}figcaption{padding:4px}button,a{background:#433838;color:inherit;border:1px solid #66534a;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#e7bb75;color:#241d17}p{color:#dec7a8}
+</style>
+<header><h1>直江津镇与荒漠 · 行走图</h1><a href="地图实机对比.html">查看地图对比</a></header>
+<nav><button aria-pressed="true">正面</button><button>向左</button><button>向右</button><button>背面</button><button id="play">暂停</button><button id="step">下一帧</button><label>速度 <input type="range" min="1" max="10" value="5"></label><output></output></nav>
+<main></main><p>这里循环演示游戏加载的行走图。直江津镇的常驻角色按原事件定点站立，对话时转身。蛇蝎移动结束后回到起始姿势。</p>
+<h2>第二章人物 · 逐帧对照</h2>
+<p>每行依次为正面站立、两次迈步、背面站立、两次迈步、侧面站立与迈步。莲子和梅莉的正背面目前共用站姿。点名字可查看四个方向的完整图集。</p>
+<nav><a href="../../verification/reports/cast-0.png">天子</a> <a href="../../verification/reports/cast-1.png">衣玖</a> <a href="../../verification/reports/cast-2.png">美铃</a> <a href="../../verification/reports/cast-3.png">勇仪</a> <a href="../../verification/reports/cast-4.png">萃香</a> <a href="../../verification/reports/cast-5.png">小萃香</a> <a href="../../verification/reports/cast-6.png">莲子</a> <a href="../../verification/reports/cast-7.png">梅莉</a></nav>
+<img style="width:min(100%,800px);display:block;margin:20px auto;background:#494455" src="../../verification/reports/chapter-step-check.png" alt="第二章八组角色行走图逐帧对照">
+<script>
+const names=['天子','侍者','粉裙镇民','黑甲战士','银甲战士','绿裙镇民','铜甲战士','勇者猎人','紫发战士','睡衣女孩','小蛇','蝎子']
+let dir=0,frame=0,running=true
+const buttons=[...document.querySelectorAll('button')]
+const rows=names.map((name,i)=>{
+ const fig=document.createElement('figure')
+ fig.innerHTML='<canvas width="300" height="400"></canvas><figcaption>'+name+'</figcaption>'
+ document.querySelector('main').append(fig)
+ const img=new Image()
+ img.onload=draw
+ img.src='../../verification/reports/'+(i===0?'cast-0':'stride-'+(i-1))+'.png'
+ return [img,fig.firstChild.getContext('2d')]
+})
+function draw(){
+ document.querySelector('output').value=(frame+1)+' / 4'
+ for(const [im,c] of rows){
+  if(!im.naturalWidth)continue
+  const w=im.width/4,h=im.height/4,s=Math.min(286/w,389/h)
+  c.clearRect(0,0,300,400)
+  c.drawImage(im,frame*w,dir*h,w,h,(300-w*s)/2,400-h*s,w*s,h*s)
+ }
+}
+buttons.slice(0,4).forEach((b,i)=>b.onclick=()=>{buttons[dir].setAttribute('aria-pressed',false);dir=i;b.setAttribute('aria-pressed',true);draw()})
+buttons[4].onclick=()=>{running=!running;buttons[4].textContent=running?'暂停':'播放'}
+buttons[5].onclick=()=>{if(running)buttons[4].click();frame=(frame+1)%4;draw()}
+function tick(){if(running){frame=(frame+1)%4;draw()}setTimeout(tick,1000/document.querySelector('input').value)}
+tick()
+</script></html>

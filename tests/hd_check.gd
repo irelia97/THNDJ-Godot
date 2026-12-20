@@ -53,7 +53,10 @@ func run():
   var row=g.hd[name]
   print(name," ",texture.get_size()," physical ",texture.get_image().get_size())
   assert(texture.get_size()==Vector2(row[1],row[2]))
-  assert(texture.get_image().get_size()==Vector2i(row[1]*row[3],row[2]*row[3]))
+  assert(g.source_image(name).get_size()==Vector2i(row[1]*row[3],row[2]*row[3]))
+  # The field uses a separately drawn 5x walk sheet over the 4x archive.
+  var scale=5 if name in g.field_art.people.walk.ROWS else row[3]
+  assert(texture.get_image().get_size()==Vector2i(row[1]*scale,row[2]*scale))
  await photo("forest")
  var previous=g.hud.skin.last_box
  var speaker=g.track.highlight

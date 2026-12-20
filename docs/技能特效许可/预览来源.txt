@@ -1,0 +1,25 @@
+﻿东方年代记 · 实战演出初版
+
+双击实战预览.html，选择精选、我方、敌方或补充，也可以按角色、技能、素材名称或编号检索。视频为独立战斗场景回放，不是连续剧情通关。使用 30 FPS 采样原有 40 Hz 演出时间轴，播放速度为 1 倍。音效按战斗触发记录离线重混，未加入 BGM。有效果落空的场次会看到 MISS。
+
+每个技能选择一个施术者录制，同一技能的其他使用者不重复录制。未查到队伍表绑定的技能借用已有敌方单位试演。场景使用固定场地，部分靶方提高生命值，便于保留连段。未更改正式游戏及玩家存档。此版只用于本地评审。
+
+补充粒子使用 Game-icons.net 的 CC BY 3.0 图形，已去底、缩放、着色并添加运动。
+Lorc 所作 bee、bubbles、feather、water-splash
+https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4/lorc
+Sbed 所作 acid、water-drop
+https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4/sbed
+许可 https://creativecommons.org/licenses/by/3.0/
+水柱、回流、花瓣和运动轨迹由脚本绘制。以上图形许可仅覆盖新增图形。
+
+前三批的许可和来源记录在许可目录。特效由 Unity 预制体参数转换、脚本改写和自制补充层组合而成。
+https://github.com/yjh12351-dev/unity-to-godot-vfx-bridge
+https://github.com/llamacademy/bullet-impacts
+https://github.com/FahimKamal/Unity_ParticleEffect_N_VFX
+https://github.com/KenseiTheOne/vfx-showcase
+https://github.com/inakiDvl/particles
+https://github.com/xuwupeng2000/procedural-slash-vfx
+https://github.com/amandou/VFX-Portfolio
+https://github.com/sonereraslan/unity-lightning-system
+https://github.com/Habrador/Unity-Tornado-Simulator
+https://github.com/conjLob/BlackHoleShader

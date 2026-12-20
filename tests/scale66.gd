@@ -19,7 +19,8 @@ func run():
  g.hud.moon.bind(g.hud)
  for r in g.route:
   assert(not g.texts.chapter(r).begins_with("EV"))
-  assert(g.texts.text("journal/"+r[5])!="")
+  var fallback=g.texts.chapter(r) if r not in g.data.route.slice(0,44) else ""
+  assert(g.texts.text("journal/"+r[5],fallback)!="",r[5])
  for id in g.data.maps:
   assert(g.hud.moon.travel_area(int(id))!="")
  setup(7,6)

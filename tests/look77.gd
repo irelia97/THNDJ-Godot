@@ -83,27 +83,40 @@ func run():
  b.tracks.clear()
  b.restart_numbers()
  actor.hits=[[2,100]]
+ g.muted=false
+ var count_cues=func():return g.effect_players.filter(func(x):return is_instance_valid(x) and x.get_meta("cue")=="enemy_collapse_se").size()
+ var before=count_cues.call()
+ actor.effects["28"]=1
+ var full=mob.hp
+ b.sequence(actor,[mob],null,true)
+ b.elapsed=b.next_tick()/40.
+ b.update_fx(g.hud)
+ if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+ assert(mob.hp>0 and mob.hp<full and count_cues.call()==before)
+ b.tracks.clear()
+ b.restart_numbers()
  mob.hp=1
  actor.effects["28"]=1
  b.sequence(actor,[mob],null,true)
  var stop=b.next_tick()/40.
  assert(mob.hp==0 and stop>b.events[0][1])
- g.muted=false
- var count_cues=func():return g.effect_players.filter(func(x):return is_instance_valid(x) and x.get_meta("cue")=="enemy_collapse_se").size()
- var before=count_cues.call()
  var fatal=b.events.filter(func(e):return e[0]==0 and e[3]==0 and e[4]>0)[0]
  b.elapsed=fatal[1]-.001
  b.update_fx(g.hud)
  assert(count_cues.call()==before)
  b.elapsed=fatal[1]
  b.update_fx(g.hud)
+ if DisplayServer.get_name()!="headless":
+  assert(count_cues.call()==before)
+  g.hud.queue_redraw()
+  await RenderingServer.frame_post_draw
  assert(count_cues.call()==before+1)
  b.elapsed=stop-.001
  b.update_fx(g.hud)
  assert(b.shown_hp(0)==0 and b.foe_visible(0) and 0 not in b.collapse_queue)
  b.elapsed=stop
  b.update_fx(g.hud)
- assert(not b.foe_visible(0) and 0 not in b.collapse_queue)
+ assert(b.foe_visible(0)==b.is_boss(mob) and 0 not in b.collapse_queue)
  assert(count_cues.call()==before+1)
  g.muted=true
  print("Lethal attack OK")
@@ -141,5 +154,5 @@ func run():
  assert(g.mode=="field" and not b.escaping)
  print("Presentation OK")
  g.queue_free()
- await process_frame
+ await create_timer(.5).timeout
  quit()

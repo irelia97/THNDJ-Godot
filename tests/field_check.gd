@@ -17,9 +17,17 @@ func face(id,x,y):
  g.player.position=g.at(g.cell)
  g.player.get_child(1).frame=12
 
+func dismiss_cards():
+ for i in 10:
+  if not g.hud.achievement_visible():return
+  g.hud.tick_achievements(2.)
+  g.player_key(KEY_ENTER)
+ assert(not g.hud.achievement_visible())
+
 func dialogue():
  var tasks=0
  for n in 60:
+  dismiss_cards()
   if g.mode=="task_intro":
    tasks+=1
    g.key(KEY_ESCAPE)
@@ -41,13 +49,19 @@ func win(id):
  assert(obj!=null,id)
  g.events.challenge(obj)
  for i in 500:
+  dismiss_cards()
   if g.mode!="battle":break
   var u=b.state.team[b.state.who]
   g.sel=2 if id=="Map168/7/1" and u.id==3 and u.sp>=100 else 0
   g.key(KEY_ENTER)
  if g.mode!="win":print("Failure ",id," ",g.mode," ",g.logtext," ",b.state.foes[0].hp," ",b.state.team.map(func(u):return [u.level,u.hp]))
  assert(g.mode=="win" and b.state.foes.all(func(u):return u.hp==0),id)
+ for tick in 600:
+  dismiss_cards()
+  if b.defeat_ready() and b.elapsed>=b.result_start:break
+  g._process(.1)
  g.key(KEY_ENTER)
+ dismiss_cards()
  if g.mode=="talk":dialogue()
  assert(g.mode=="field" and mob(id)==null)
 

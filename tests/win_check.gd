@@ -13,12 +13,22 @@ func snapshot(g,label):
  var image=root.get_texture().get_image()
  assert(image.save_png("res://verification/reports/lesson-"+label+".png")==OK)
 
+func settle(g):
+ for tick in 3000:
+  if g.hud.achievement_visible():
+   g.hud.tick_achievements(2.)
+   g.player_key(KEY_ENTER)
+  elif g.mode=="win" and (not g.combat.defeat_ready() or g.combat.elapsed<g.combat.result_start):g._process(.1)
+  elif g.cinema.active or g.cut.active or g.mode=="crossing":g._process(.1)
+  else:return
+ assert(false,"Timed out settling transitions")
+
 func run():
  var data=JSON.parse_string(FileAccess.get_file_as_string("res://verification/manual-win/checks.json"))
  var g=load("res://main.tscn").instantiate()
+ g.SAVE="user://win-check-%d-%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
  root.add_child(g)
  g.muted=true
- g.SAVE="user://lesson_capture.json" if capture else "user://manual_check.json"
  var b=g.combat
  b.reset()
  g.town.init_state()
@@ -104,7 +114,9 @@ func run():
   if g.mode=="gallery":
    g.key(KEY_ESCAPE)
    continue
-  assert(g.mode in ["win","talk","reveal"])
+  settle(g)
+  if g.stage==32:break
+  assert(g.mode in ["win","talk","reveal"],g.mode)
   g.key(KEY_ENTER)
   inputs+=1
  assert(g.mode=="field" and g.stage==32)
@@ -121,10 +133,14 @@ func run():
  for i in names.size():assert(s.loot[names[i]]==ref.end.items[i],names[i])
  assert(10 in s.recipes)
  print("Save6 chapter OK inputs=",inputs," gold=",s.gold)
+ settle(g)
  g.key(KEY_F5)
+ assert(g.mode=="files" and g.slots.writing)
+ g.key(KEY_ENTER)
+ assert(g.mode=="field" and g.slots.current>=2)
  g.key(KEY_ESCAPE)
  g.key(KEY_F9)
- assert(g.mode=="field" and g.stage==32 and g.map_id==29)
+ assert(g.mode=="field" and g.stage==32 and g.map_id==29 and g.song==20)
  assert(g.party.size()==2 and b.members()==[3,4])
  assert(g.cell==pos[1]+pos[2]*g.m.w and g.player.get_child(1).frame==4)
  assert(b.state.gold==ref.end.gold and b.state.variables["25"]==22)
@@ -142,7 +158,7 @@ func run():
  assert(g.stage==32 and g.map_id==29)
  b.state.variables["185"]=old185
  g.key(KEY_ENTER)
- assert(g.stage==33 and g.mode=="talk" and g.map_id==30)
+ assert(g.stage==33 and g.mode=="talk" and g.map_id==30 and g.song==20)
  assert(g.cell==14+29*g.m.w and b.state.flags["3"]==0)
  var room_auto=FileAccess.get_file_as_string(g.SAVE+".auto")
  assert(g.saves.decode(g,g.saves.parse(room_auto))[1]==14+32*g.m.w)
@@ -153,11 +169,15 @@ func run():
    assert(FileAccess.file_exists("res://assets/"+b.state.scene_image))
   if lines==60:
    assert(b.state.goods["5"].size()==14)
+   var before=FileAccess.get_sha256(g.SAVE)
    g.key(KEY_F5)
+   assert(before==FileAccess.get_sha256(g.SAVE))
+   assert(g.save_game())
    g.key(KEY_F9)
    assert(g.ix==60 and b.state.goods["5"]["0/32"]==10)
   g.key(KEY_ENTER)
- assert(b.state.scene_image=="")
+  settle(g)
+ assert(b.state.get("scene_image","")=="")
  print("Lesson ",g.stage," ",g.mode," ",g.cell," ",g.ix)
  assert(lines==79 and g.stage==34 and g.mode=="talk" and g.map_id==29)
  var arrival=g.saves.decode(g,g.saves.parse(FileAccess.get_file_as_string(g.SAVE+".auto")))
@@ -187,8 +207,10 @@ func run():
  var count=0
  var talks=0
  var panels=[]
- while g.mode!="end" and count<320:
+ while g.mode!="field" and count<320:
   count+=1
+  settle(g)
+  if g.mode=="field":break
   match g.mode:
    "talk":
     talks+=1
@@ -220,15 +242,21 @@ func run():
     else:assert(b.state.unlocked_assists["0"])
     g.hud.queue_redraw()
     await process_frame
-    g.key(KEY_ENTER)
-    g.key(KEY_RIGHT)
-    if g.mode=="talents":g.key(KEY_ENTER)
+    if g.mode=="talents":
+     for slot in 2:
+      if slot:
+       g.key(KEY_RIGHT)
+       g.key(KEY_ENTER)
+      for key in [KEY_ENTER,KEY_ENTER,KEY_ESCAPE,KEY_ESCAPE,KEY_UP,KEY_ENTER,KEY_ESCAPE]:g.key(key)
+    else:
+     g.key(KEY_ENTER)
+     g.key(KEY_RIGHT)
     g.key(KEY_ESCAPE)
    _:
     print("Stopped ",g.mode," ",g.ix)
     break
  print("Result ",g.mode," ",g.ix," ",talks," ",pages," ",panels," ",b.state.variables["25"]," ",b.state.get("tp",{}))
- assert(g.mode=="end" and b.state.variables["25"]==24)
+ assert(g.mode=="field" and b.state.variables["25"]==24)
  assert(g.stage==34 and g.map_id==29 and b.state.flags["3"]==1 and b.state.flags["22"]==1)
  assert(talks==104 and pages=={"28-0":0,"28-1":3} and panels==["talents","assists"] and seen_pair)
  assert(b.state.tp=={"3":2,"4":2} and b.state.assists[0]==0)
@@ -237,7 +265,7 @@ func run():
  await snapshot(g,"end")
  assert(g.save_game())
  g.restore()
- assert(g.stage==34 and g.mode=="end" and g.ix==105 and b.state.variables["25"]==24)
+ assert(g.stage==34 and g.mode=="field" and g.ix==105 and b.state.variables["25"]==24)
  assert(b.state.gold==pre_gold+50 and b.state.tp["3"]==2 and b.state.assists[0]==0)
  assert(17 in b.stats(1).skills and 16 not in b.stats(1).skills)
  print("Troop 28 OK 104 lines skill 48 talents assists V25=24 restore OK")
@@ -246,9 +274,11 @@ func run():
  assert(g.stage==34 and b.state.variables["25"]==23)
  var skipped=[]
  for tick in 240:
-  if g.mode=="end":break
+  settle(g)
+  if g.mode=="field":break
   if g.mode in ["talents","assists"]:
    skipped.append(g.mode)
+   if g.mode=="talents":g.key(KEY_ESCAPE)
    g.key(KEY_ESCAPE)
   elif g.mode=="talk" or (g.mode=="battle" and g.events.scene!=""):g.key(KEY_X)
   elif g.mode=="battle":
@@ -257,7 +287,7 @@ func run():
    g.key(KEY_ENTER)
   elif g.mode=="win":g.key(KEY_ENTER)
   else:break
- assert(skipped==["talents","assists"] and g.mode=="end" and b.state.variables["25"]==24)
+ assert(skipped==["talents","assists"] and g.mode=="field" and b.state.variables["25"]==24)
  assert(b.state.tp=={"3":3,"4":3} and b.state.unlocked_assists["0"] and 0 not in b.state.get("assists",[]))
  assert(b.state.gold==pre_gold+50)
  print("Unspent points and optional support OK")
@@ -273,6 +303,7 @@ func run():
   g.advance(true)
   assert(g.mode=="gallery")
   g.key(KEY_ESCAPE)
+  settle(g)
   assert(g.mode=="field" and g.stage==32 and s.variables["25"]==22 and s.gold==before+1000)
   assert(s.gallery.has("004") and s.gallery.has("005")==bool(score%2))
   assert(s.titles.has("1" if score%2 else "2"))
@@ -289,6 +320,7 @@ func run():
   channel.stop()
   channel.stream=null
  await create_timer(.5,true,false,true).timeout
+ for n in [0,2]:DirAccess.remove_absolute(g.slots.path(g,n))
  g.queue_free()
  await create_timer(.5,true,false,true).timeout
  quit()

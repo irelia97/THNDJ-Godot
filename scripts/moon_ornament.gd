@@ -56,8 +56,8 @@ func knot(h,p,size):
 func panel(h,x,y,w,d,lit=false):
  var shape=PackedVector2Array()
  var colors=PackedColorArray()
- var a=Color("395158fa") if lit else Color("61352bfa")
- var b=Color("101f26fa") if lit else Color("281e1bfa")
+ var a=Color("203e53fd") if lit else Color("1a3046fc")
+ var b=Color("101b2bfe") if lit else Color("0c192dfc")
  var cut=minf(18,d*.26)
  for p in [Vector2(cut,0),Vector2(w-cut,0),Vector2(w-cut*.68,cut*.53),Vector2(w,cut),Vector2(w,d-cut),Vector2(w-cut*.64,d-cut*.64),Vector2(w-cut,d),Vector2(cut,d),Vector2(cut*.68,d-cut*.53),Vector2(0,d-cut),Vector2(0,cut),Vector2(cut*.64,cut*.64)]:
   shape.append(Vector2(x,y)+p)
@@ -217,22 +217,22 @@ func dial(h,center,r,angle,selected,order,locked,labels,avatar,silk,bold_font):
   shape.append(shape[0])
   h.draw_polyline(shape,light if hot else brass,2,true)
   arc(h,p,(44 if hot else 36)*unit,Color(light,.48),1.)
-  var at=p-Vector2(0,9 if hot else 0)
-  var scale=Vector2.ONE*(.94 if hot else 1.24)
+  var at=p-Vector2(0,9 if hot else 7)
+  var scale=Vector2.ONE*(.94 if hot else .84)
   h.draw_set_transform(at+Vector2(0,2),0,scale)
   symbol(h,Vector2.ZERO,i,Color("241432"))
   h.draw_set_transform(at,0,scale)
   symbol(h,Vector2.ZERO,i,tint if hot or muted else [Color("ffb39c"),Color("9de7ef"),Color("efbcff"),Color("aaeacc"),light][i])
   h.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-  if hot:h.txt(p.x-17,p.y+21,labels[i],17,tint,bold_font)
+  h.draw_string(bold_font,p+Vector2(-29,21 if hot else 18),labels[i],1,58,17 if hot else 14,tint)
  avatar.call()
  medallion(h,center,47*unit,true)
 
-func sigil(h,p,active,casting,clock,footprint=1.):
+func sigil(h,p,active,casting,clock,footprint=1.,opacity=1.):
  var tint=lilac if casting else light
  var pts=PackedVector2Array()
  for j in 49:pts.append(p+Vector2.from_angle(j*TAU/48)*Vector2(37,10)*footprint)
- h.draw_colored_polygon(pts.slice(0,48),Color("16112785"))
+ h.draw_colored_polygon(pts.slice(0,48),Color(Color("161127"),.522*opacity))
  if not active and not casting:return
  for r in [1.,1.25]:
   var ring=PackedVector2Array()
@@ -246,26 +246,36 @@ func sigil(h,p,active,casting,clock,footprint=1.):
    var u=fposmod(clock*.82+j/6.,1.)
    h.skin.star(p.x+36*cos(j*2.1+u),p.y-u*91,4,Color(lilac,sin(PI*u)))
 
+func vital_bar(h,p,width,value,cap,tint):
+ var end=p+Vector2(width,0)
+ var amount=clampf(float(value)/maxf(1,cap),0.,1.)
+ line(h,p,end,Color("030715"),6)
+ line(h,p,end,Color("41445e"),4)
+ if amount>0:
+  var tip=p.lerp(end,amount)
+  line(h,p,tip,tint,4)
+  line(h,p+Vector2.UP,tip+Vector2.UP,tint.lightened(.46),1.)
+  line(h,tip+Vector2.UP*2,tip+Vector2.DOWN*2,Color("fff7dc"),1.5)
+
 func sash(h,x,y,d,silk,active):
- var p=Vector2(x,y)
- var w=1222-x
  var a=Color(silk[0])
  var b=Color(silk[1])
- var gold=Color(silk[2])
- var poly=PackedVector2Array()
- var shades=PackedColorArray()
- for v in [Vector2(-6,0),Vector2(w,0),Vector2(w+12,d-7),Vector2(w-18,d),Vector2(-4,d),Vector2(4,d-16),Vector2(0,22),Vector2(6,16)]:
-  poly.append(p+v)
-  shades.append(Color("fff9e7").lerp(Color("ebd7b5"),v.y/d))
- h.draw_polygon(poly,shades)
- line(h,p+Vector2(-4,d),p+Vector2(w-18,d),b,2)
- h.draw_polygon(PackedVector2Array([p+Vector2(-9,0),p+Vector2(w,0),p+Vector2(w,23),p+Vector2(0,23),p+Vector2(5,15)]),PackedColorArray([a,b,b,a,a]))
+ var rim=Color("ffe39c") if active else Color("c2a676aa")
+ var q=Vector2(x+34,y+34)
+ var body=PackedVector2Array([Vector2(q.x,y),Vector2(1245,y),Vector2(1256,y+11),Vector2(1256,y+d-10),Vector2(1246,y+d),Vector2(x+61,y+d),Vector2(q.x,y+66)])
+ var dark=Color("0b1325f5")
+ h.draw_polygon(body,PackedColorArray([a,b,dark,dark,dark,dark,b]))
+ h.draw_polyline(body,rim,1.6 if active else 1.,true)
+ var head=PackedVector2Array([Vector2(q.x,y+1),Vector2(1244,y+1),Vector2(1255,y+12),Vector2(1255,y+21),Vector2(q.x,y+21)])
+ h.draw_polygon(head,PackedColorArray([a,b,b,b,a]))
+ line(h,Vector2(x+63,y+21),Vector2(1255,y+21),Color(rim,.55))
+ h.draw_circle(q,35,Color("0b1020"))
+ arc(h,q,34,rim,1.4)
+ arc(h,q,32,Color(silk[2]),1.,PI*.6,PI*1.55)
  if active:
-  h.jewel(x-9,y+11,7,light)
-  h.jewel(x-9,y+11,4,a)
- var q=Vector2(1222,y+34)
- h.draw_circle(q,35,b)
- arc(h,q,33,gold,1.4 if active else .8)
+  arc(h,q,37,rim,2.,PI*.64,PI*1.36)
+  h.jewel(q.x-37,q.y,6,Color("ffe9aa"))
+  h.jewel(q.x-37,q.y,3,a)
 
 func scroll(h,expanded):
  var p=Vector2(54,53)
@@ -333,3 +343,88 @@ func fan(h):
  h.draw_circle(pivot,8,wood)
  h.draw_circle(pivot,5,brass)
  h.draw_circle(pivot,2,light)
+
+# MOD 192 draws the scrolling goldwork below the phase discs and a pierced
+# medallion at the finish. Keep both behind the moving AT and cast portraits.
+var rail_curves=[]
+var rail_dust=PackedVector2Array()
+
+func rail_scroll(center,radius,direction,angle):
+ var points=PackedVector2Array()
+ for j in 45:
+  var u=j/44.
+  var offset=Vector2.from_angle(angle+direction*u*TAU*1.21)
+  points.append(center+offset*radius*(1.-.88*u))
+ rail_curves.append(points)
+
+func prepare_rail():
+ # Local coordinates relative to the centre moon. Mirror each half.
+ for sign_x in [-1.,1.]:
+  for outer in [false,true]:
+   var high=PackedVector2Array()
+   var low=PackedVector2Array()
+   for j in 81:
+    var u=j/80.
+    var x=(380.-142.*u if outer else 141.*u)*sign_x
+    var top=-17.+57.*u*u if outer else 1.+29.*u-52.*u*u
+    var bottom=16.-13.*u+37.*u*u if outer else 40.-62.*u*u
+    high.append(Vector2(x,top))
+    low.append(Vector2(x,bottom))
+   rail_curves.append(high)
+   rail_curves.append(low)
+   # Start each curl tangent to its rail. Use the same sampled path as
+   # the border so the branches stay connected even on the steep ends.
+   for spec in [[9,10],[32,10],[54,9],[73,8],[90,6],[104,4]]:
+    var k=roundi(spec[0]*80./141.)
+    var radius=float(spec[1])
+    var direction=sign_x*(-1. if outer else 1.)
+    var normal=(low[k+1]-low[k-1]).normalized().orthogonal()*(-direction)
+    rail_scroll(low[k]-normal*radius,radius,direction,normal.angle())
+    if radius>=8.:
+     var inset=k+3
+     var up=(high[inset-1]-high[inset+1]).normalized().orthogonal()*(-direction)
+     rail_scroll(high[inset]-up*5.,5.,-direction,up.angle())
+   if outer:
+    rail_scroll(Vector2(380.*sign_x,-11.),6.,sign_x,-PI*.5)
+    rail_scroll(Vector2(380.*sign_x,10.),6.,-sign_x,PI*.5)
+ var rng=RandomNumberGenerator.new()
+ rng.seed=192
+ for j in 340:
+  rail_dust.append(Vector2(rng.randf_range(-377.,377.),rng.randf_range(-24.,41.)))
+
+func rail_back(h,first,span):
+ if rail_curves.is_empty():prepare_rail()
+ h.draw_set_transform(first+Vector2(span*.5,0),0,Vector2(span/661.,1.))
+ # Feather the blue-black wash on both axes so it meets the battle scene.
+ for side in [-1.,1.]:
+  for band in [[-32.,-5.,0.,.65],[-5.,17.,.65,.79],[17.,47.,.79,0.]]:
+   for pair in [[0.,312.,1.,1.],[312.,392.,1.,0.]]:
+    var a=side*pair[0]
+    var b=side*pair[1]
+    var colors=PackedColorArray()
+    for alpha in [band[2]*pair[2],band[2]*pair[3],band[3]*pair[3],band[3]*pair[2]]:
+     colors.append(Color(ink,alpha))
+    h.draw_polygon(PackedVector2Array([Vector2(a,band[0]),Vector2(b,band[0]),Vector2(b,band[1]),Vector2(a,band[1])]),colors)
+ for j in rail_dust.size():
+  var pt=rail_dust[j]
+  h.draw_circle(pt,.52+.14*(j%5),Color(brass,.32+.13*(j%4)),true,-1,true)
+ for i in rail_curves.size():
+  var path=rail_curves[i]
+  var rim=path.size()==81
+  if rim:h.draw_polyline(path,Color("271427aa"),4.,true)
+  h.draw_polyline(path,Color("e8c47ccd") if rim else Color("efcf8eae"),2.35 if rim else 1.14,true)
+ for side in [-1.,1.]:
+  h.skin.star(side*238.,40.,2.8,brass)
+  h.skin.star(side*141.,-22.,2.8,brass)
+ h.skin.star(0,39,4.,light)
+ h.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+func rail_seal(h,p):
+ arc(h,p,20.,brass,1.4)
+ for i in 5:
+  var a=i*TAU/5.-PI*.5
+  var center=p+Vector2.from_angle(a)*10.9
+  arc(h,center,6.2,light,1.45,a-2.6,a+2.1)
+  arc(h,center+Vector2.from_angle(a+2.1)*2.9,3.3,brass,1.3,a+2.1,a+6.5)
+  h.draw_circle(p+Vector2.from_angle(a+PI/5)*15.,1.45,light,true,-1,true)
+ h.skin.star(p.x,p.y,4.5,light)

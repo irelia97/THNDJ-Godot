@@ -35,8 +35,18 @@ def verify(add=False):
     for cue in [*a["tracks"].values(),*a["effects"].values()]:
         file(cue["file"])
         check(cue["pitch"]>0 and isinstance(cue["loop"],bool),cue)
-    for track in [a["title"],a["map_default"],a["opening_map"],a["forest_ambient"],*a["battle"].values(),*a["maps"].values(),*a["intro"].values()]:
+    for track in [a["title"],a["map_default"],a["opening_map"],a["forest_ambient"],*a["intro"].values(),*a["map_bgs"].values(),*a["battle_bgs"].values()]:
         check(str(track) in a["tracks"],track)
+    # Game.audio(-1) stops music for silent maps and BGS-only battles.
+    for track in [*a["battle"].values(),*a["maps"].values()]:
+        check(track==-1 or str(track) in a["tracks"],track)
+    if (assets/"chapter_audio.json").exists():
+        chapter=read(assets/"chapter_audio.json")
+        for name in [*chapter["fx"].values(),*chapter["moves"].values()]:file(name)
+        for groups in chapter["extra"].values():
+            for group in groups.values():
+                for _,code,args,_ in group:
+                    if code in (249,250):check(args[0] in chapter["fx"] or args[0] in a["effects"],args)
     for key in [*a["title_sounds"],*a["hero_cues"].values()]:check(key in a["effects"],key)
     for prop in ("title_timeline","scene_timeline","chapter_wipe"):file(read(cfg/"animation.json")[prop])
     title=read(cfg/"title.json")

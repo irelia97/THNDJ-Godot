@@ -23,7 +23,7 @@ def export():
             if not r or not r['name']:continue
             label=r['name']
             parts=re.split(' +-',label)
-            icon=export_icon(r) if kind else 'i'+r['icon_name']+'.png'
+            icon=export_icon(r)
             item=dict(name=label,kind=kind,id=r['id'],price=r['price'],sell=r['price']>0 and 's' not in ''.join(parts[1:]),description=r['description'].split('@')[0],occasion=r.get('occasion',3),icon=icon if (root/'assets'/icon).is_file() else '')
             if kind==2:item['gear']={k:r[k] for k in 'kind pdef mdef dex_plus agi_plus int_plus str_plus eva guard_element_set guard_state_set auto_state_id'.split()}
             if label in meta:meta[label]['sell']=False
@@ -71,7 +71,13 @@ def export():
     data=dict(book_order=regular+[i for i in extra if i in ids],book_total=len(regular),goods=meta,classes=classes,elements=db('System')['elements'],prereq=prereq,prizes=prizes,money=money)
     skills=db('Skills')
     combat=json.loads((root/'assets/combat.json').read_bytes())
-    data['skill_icons']={k:export_icon(skills[int(k)]) for k in [*combat['skills'],*combat['enemy_skills'],'34']}
+    ids=[*combat['skills'],*combat['enemy_skills'],'34']
+    for chapter in ("interlude","chapter_two"):
+        file=root/'assets'/(chapter+'.json')
+        if file.exists():
+            ext=json.loads(file.read_bytes())['combat']
+            for group in ('skills','enemy_skills'):ids.extend(ext.get(group,{}))
+    data['skill_icons']={k:export_icon(skills[int(k)]) for k in ids}
     (root/'assets/menu_rules.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),'utf8')
     lines=['模块\t脚本序号\t原名\t方法行号（从1起）']
     for area,ids in [('战斗',[86,87,88,89,103,107,112,113,123,130,131,134,135,196]),('角色',[79,80,81,145,161,188,210,236,239,242,243]),('物资',[78,90,149,151,153,207]),('图鉴与手札',[172,173,174,175,176,189,190,218,286,287,288,289,290,291,293,374]),('系统',[77,82,83,84,85,359,360])]:

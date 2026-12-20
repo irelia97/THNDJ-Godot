@@ -1,6 +1,25 @@
 extends RefCounted
 var maps=JSON.parse_string(FileAccess.get_file_as_string("res://assets/passages.json"))
+# Map 029, south bridge. Both lanes connect to the banks. Keep the
+# outside rails closed to the river, with a grass landing on the east.
+const SOUTH_LANDING=67*60+44
+func south_bridge(world):
+ var floor_map=maps["29"]
+ var island=world["29"] if world!=null else null
+ floor_map.terrain[SOUTH_LANDING]=0
+ floor_map.masks[SOUTH_LANDING]=1
+ for k in range(SOUTH_LANDING-3,SOUTH_LANDING):
+  floor_map.masks[k-60]=8
+  floor_map.masks[k]=1
+ if island==null:return
+ for k in range(SOUTH_LANDING-3,SOUTH_LANDING+1):
+  if not island.zone.has(float(k)):island.zone.append(float(k))
+  for neighbor in [k-1,k+1,k-60]:
+   if not island.edges[k].has(float(neighbor)):island.edges[k].append(float(neighbor))
+   if not island.edges[neighbor].has(float(k)):island.edges[neighbor].append(float(k))
+
 func _init(world=null):
+ south_bridge(world)
  # Map011: a lone 420 tile interrupts continuous stone below a wall torch.
  var tile=37*35+14
  maps["11"].masks[tile]=0
@@ -10,7 +29,43 @@ func _init(world=null):
   for dest in [tile-1,tile+1,tile+35]:
    sewer.edges[tile].append(float(dest))
    sewer.edges[dest].append(float(tile))
+ normalize_boxes()
+
+# Empty RMXP tiles can inherit a zero passage mask. Close only verified
+# background runs, leaving authored doorways, ladders and bridge lanes intact.
+var void_cells={}
+func seal_background(world,hd):
+ var runs={
+  "29":[[37,50,50],[38,50,54],[39,50,55],[40,50,56],[45,50,58],[55,45,45],[59,53,59],[60,54,59]],
+  "65":[], "72":[]
+ }
+ for y in range(41,45):runs["29"].append([y,50,57])
+ for y in range(46,59):runs["29"].append([y,50,59])
+ for y in range(61,75):runs["29"].append([y,55,59])
+ for id in ["65","72"]:
+  for y in 23:runs[id].append([y,21,21])
+ if hd:
+  runs["43"]=[[13,4,13],[14,15,19],[18,6,13],[22,18,20]]
+  runs["44"]=[[9,2,6],[9,11,15],[16,7,10],[18,2,6],[18,11,15]]
+ for id in runs:
+  var floor_map=maps[id]
+  var area=world[id]
+  var blocked={}
+  for run in runs[id]:
+   for x in range(run[1],run[2]+1):
+    var k=int(area.w)*run[0]+x
+    if floor_map.cells.has(str(k)):continue
+    blocked[k]=true
+    floor_map.masks[k]=15
+    for j in area.edges[k]:area.edges[int(j)].erase(float(k))
+    area.edges[k]=[]
+  area.zone=area.zone.filter(func(k):return not blocked.has(int(k)))
+  void_cells[int(id)]=blocked
+
+func normalize_boxes():
+ # JSON numeric arrays arrive as floats, but cell lookups use integer keys.
  for map in maps.values():map.boxes=map.boxes.map(func(k):return int(k))
+
 func page(event,s):
  for i in range(event.pages.size()-1,-1,-1):
   var p=event.pages[i]
@@ -25,6 +80,7 @@ func allows(map,k,bit,s,entering,mobile,planning=false):
  var ground=false
  for event in map.cells.get(str(k),[]):
   var key="Map"+event.key
+  if s.get("erased2",{}).has(event.key+"/1"):continue
   if mobile.has(key) or s.get("cleared",{}).has(key+"/1"):continue
   var p=page(event,s)
   if p==null or p.through:continue
@@ -45,6 +101,10 @@ func mobile_page(g,obj):
  return null
 
 func rim(g,k):
+ if void_cells.has(g.map_id) and void_cells[g.map_id].has(int(k)):return true
+ if g.interlude.detail.rooms.has(str(g.map_id)):
+  var kinds=g.interlude.detail.rooms[str(g.map_id)].kinds
+  if k<0 or k>=kinds.size() or int(kinds[int(k)]) not in [1,3]:return true
  if g.field_art.solids.has(int(k)):return true
  if g.map_id==12:
   if int(k)/20>=13 and int(k)%20!=9:return true
@@ -67,7 +127,9 @@ func attempt(g,dx,dy):
  var blocked=false
  for unit in g.street.patrols:
   mobile[unit.key]=true
-  if unit.actor[0]==dest:return g.cell
+  if unit.actor[0]==dest:
+   if unit.route.get("encounter",false) and g.events.grace<=0 and g.mode=="field":g.second.start(unit.actor[1])
+   return g.cell
  for obj in g.events.field:
   mobile[obj[1].key.rsplit("/",true,1)[0]]=true
   if obj[0]!=dest or not obj[2].visible:continue
@@ -120,19 +182,26 @@ func door(g,dest,open_only=false):
   if open_only and p.through:return false
   if not s.has("self_switches"):s.self_switches={}
   s.self_switches[p.door]=0 if p.through else 1
+  if g.map_id==30 and p.graphic[0]=="室江镇 门":
+   g.effect("curtain_lift",.84 if p.through else 1.,.85 if p.through else 1.)
+  elif not p.through and p.graphic[0]=="室江镇 门":g.effect("curtain_lift")
   refresh(g)
-  g.notice=g.texts.ui("door_closed") if p.through else g.texts.ui("door_open")
-  g.until=g.clock+1
+  if p.through:
+   g.notice=g.texts.ui("door_closed")
+   g.until=g.clock+1
+  elif g.notice==g.texts.ui("door_closed"):g.until=0
   return true
  return false
 
 var decorations=JSON.parse_string(FileAccess.get_file_as_string("res://assets/decor.json"))
 var images=JSON.parse_string(FileAccess.get_file_as_string("res://assets/page_images.json"))
 var pending=-1
+var touch_origin=-1
 var manual=true
 var tail=[]
 var active=false
 func clear():
+ touch_origin=-1
  pending=-1
  manual=true
  tail=[]
@@ -145,8 +214,13 @@ func refresh(g):
   for e in maps[str(g.map_id)].cells.get(str(origin),[]):
    if e.key!=a[1].rsplit("/",true,1)[0]:continue
    var p=page(e,s)
+   if p!=null and s.get("erased2",{}).has(p.id):p=null
    var id=p.id if p!=null else ""
    var node=a[2]
+   if node.has_meta("story_foe") and (id!=node.get_meta("story_foe") or s.cleared.has(str(g.stage))):
+    node.hide()
+    node.set_meta("page","")
+    continue
    if node.get_meta("page","?")==id:continue
    node.set_meta("page",id)
    g.street.bind_patrol(g,a,id)
@@ -155,7 +229,9 @@ func refresh(g):
    a[1]=id
    var v=p.graphic
    var file={"幽幽子":"c幽幽子.png","幽幽子动作":"c幽幽子动作.png"}.get(v[0],images.get(v[0],"c史莱姆.png" if v[0]=="史莱姆" else ""))
+   if node.has_meta("story_foe"):file="c"+v[0]+".png"
    if file=="" or v[3]==0:continue
+   if g.field_art.detail.map_id==37 and file in ["c170-Door01.png","c274-Door05.png","c汽车.png"] and not "--scenery-baseline" in OS.get_cmdline_user_args():continue
    var sprite=node.get_child(1)
    if sprite.hframes!=4:
     sprite.hframes=4
@@ -198,6 +274,34 @@ func refresh(g):
    if g.field_art.detail.map_id:
     g.field_art.detail.stage_actor(g,node,id,file)
    if g.field_art.detail.map_id==10:g.town.dining.guest(g,node,id,file)
+   if id=="037/35/1":
+    node.get_child(0).hide()
+    sprite.material_override=ShaderMaterial.new()
+    sprite.material_override.shader=preload("res://shaders/glass_pickup.gdshader")
+    sprite.position=Vector3(0,.39,0)
+    sprite.pixel_size=1.35/(sprite.texture.get_width()/4.)
+   if file=="c199-Support07.png" and g.map_id in [2,36]:
+    preload("res://scripts/mirror_hall.gd").seal(node,not g.hd.is_empty())
+   if file=="c198-Support06.png" and g.map_id in [2,36] and not g.hd.is_empty():
+    preload("res://scripts/mirror_hall.gd").crystal(node,true,sprite.modulate.a,g.map_id==2)
+   if g.field_art.detail.map_id==32:
+    if file=="c水晶.png":
+     preload("res://scripts/mirror_hall.gd").crystal(node,false,sprite.modulate.a)
+    elif file=="c镜中世界.png" and v[2]==0 and int(v[1]) in [2,4,6]:
+     node.get_child(0).hide()
+     sprite.frame=0
+     sprite.hframes=3
+     sprite.vframes=2
+     sprite.texture=preload("res://scripts/mirror_hall.gd").desert(g.field_art) if v[1]==6 else g.field_art.picture("hall_relics")
+     if v[1]==6:
+      sprite.hframes=1
+      sprite.vframes=1
+     sprite.frame=1 if v[1]==4 else 0
+     sprite.pixel_size=.00515
+     sprite.position=Vector3(0,0,-.95)+Vector3(0,1,.6)*.25
+     sprite.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+     sprite.rotation.x=-PI/2
+     sprite.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
    if file=="c牌子.png" and g.field_art.detail.map_id==29:
     if not sprite.has_node("Destination"):g.field_art.detail.road_label(sprite,g.hud.font)
     g.field_art.detail.refresh_road(sprite,sprite.get_node("Destination"))
@@ -211,7 +315,7 @@ func execute(g,id,steps):
     for n in range(int(v[0]),int(v[1])+1):g.combat.state.flags[str(n)]=1-int(v[2])
    117:
     if v[0]==41:
-     for unit in g.party:unit.get_child(1).frame=int(g.player.get_child(1).frame/4)*4
+     g.train.face_leader(g)
    209,210:g.actions.command(int(steps[i][0]),v)
    101:
     tail=steps.slice(i+1)
@@ -222,9 +326,16 @@ func complete(g):
  execute(g,"",tail)
  g.actions.finish()
  g.actions.reset()
+ var moved=touch_origin>=0 and touch_origin!=g.cell
  clear()
  g.mode="field"
  refresh(g)
+ # A forced route may land directly on another touch event (011/15 -> 011/23).
+ # Consume this landing before held movement can replace the destination.
+ if moved:
+  g.delay=0.
+  pending=g.cell
+  manual=true
 
 func contact(g,k,front=false):
  if g.mode!="field" or active:return false
@@ -233,6 +344,7 @@ func contact(g,k,front=false):
   if p==null or int(p.trigger) not in [1,2]:continue
   var over=(not p.solid or p.through) and int(maps[str(g.map_id)].masks[k])!=15
   if over==front:continue
+  if g.second.interact(k):return true
   if (p.id==g.route[g.stage][5] or (g.stage==13 and p.id in ["005/7/1","005/8/1"])) and g.stage!=40:
    g.walk=[]
    g.town.auto=false
@@ -246,15 +358,12 @@ func contact(g,k,front=false):
     for v in p.get("switches",[]):
      for n in range(int(v[0]),int(v[1])+1):g.combat.state.flags[str(n)]=1-int(v[2])
     var facing=int(g.player.get_child(1).frame/4)
-    g.town.through(j)
-    if g.map_id==p.transfer[0] and g.mode=="field":
-     var row_id=int(p.transfer[3])/2-1 if p.transfer[3]!=0 else facing
-     g.player.get_child(1).frame=row_id*4
-     g.train.trail[0][1]=row_id
+    g.town.through(j,int(p.transfer[3])/2-1 if p.transfer[3]!=0 else facing)
     return true
   if not p.has("touch") or p.touch.is_empty():continue
   if p.touch.any(func(op):return op[0]==101) and not g.data.book.has(p.id):continue
   active=true
+  touch_origin=g.cell
   g.walk=[]
   g.town.auto=false
   g.actions.reset()
@@ -262,3 +371,4 @@ func contact(g,k,front=false):
   if g.mode=="field":g.mode="crossing"
   return true
  return false
+

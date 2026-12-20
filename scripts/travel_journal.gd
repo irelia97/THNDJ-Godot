@@ -44,7 +44,7 @@ func leaf():
   var x=SPINE+2+maxf(0.,absf(y-360.)-134.)*.585
   h.draw_line(Vector2(x,y),Vector2(1206,y),Color("4e9fa580"),2,true)
   h.draw_line(Vector2(x,y+2),Vector2(1206,y+2),Color("ffffffa0"),1,true)
- h.draw_line(Vector2(464,106),Vector2(464,614),Color("bf647b50"),1.5,true)
+
  for y in [121,598]:
   h.skin.star(1183,y,7,Color("5889ac"))
 
@@ -94,9 +94,7 @@ func draw(menu,intro):
  if not intro:keys.push_front("")
  var index=clampi(g.sel if intro else g.sys.index,0,maxi(0,keys.size()-1))
  var first=clampi(index-3,0,maxi(0,keys.size()-7))
- h.box(0,0,1280,720,Color("08142bfa"))
- h.skin.glow(352,352,491,Color("166193"))
- h.skin.drift(10,0,1260,720,67)
+ menu.backdrop()
  h.skin.moon(100,53,24)
  h.txt(148,68,"旅行手札",36,h.PAPER,h.serif)
  var location=menu.travel_area(g.map_id)
@@ -135,5 +133,5 @@ func draw(menu,intro):
  h.rule(76,652,1126)
  h.skin.star(68,652,5,GOLD)
  h.skin.star(1210,652,5,GOLD)
- h.txt(81,692,"↑ ↓  选择条目        ESC  返回",18,h.DIM)
- if not keys.is_empty():h.draw_string(h.font,Vector2(932,692),"%02d   /   %02d"%[index+1,keys.size()],2,270,19,GOLD)
+ menu.key_help("↑↓ 选择条目    Esc 返回")
+ if not keys.is_empty():h.draw_string(h.font,Vector2(932,680),"%02d   /   %02d"%[index+1,keys.size()],2,270,19,GOLD)

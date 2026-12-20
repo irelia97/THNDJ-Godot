@@ -129,7 +129,7 @@ func tick(f,s,dt,emit=Callable()):
     while f.pc<ls.size() and ls[f.pc][0]==655:
      ruby+="\n"+ls[f.pc][2][0]
      f.pc+=1
-    if f.key=="009/1/1" and at in [9,19] and ruby.begins_with("show_text("):
+    if ((f.key=="009/1/1" and at in [9,19]) or f.get("chapter_card",false) or f.key=="034/1/1") and ruby.begins_with("show_text("):
      f.voice=at
      f.wait=0.
      return
@@ -139,13 +139,13 @@ func tick(f,s,dt,emit=Callable()):
        fault(f,at,code,ruby)
        return
       emit.call(355,p)
-     "chat",'chat(0,"nil")':s.chat=ruby
+     "(chat)","chat",'chat(0,"nil")':s.chat=ruby
      "$game_settings.can_jump = true":s.can_jump=true
      _:
       fault(f,at,code,ruby)
       return
    221,222,246:
-    if f.key!="002/12/1" or not emit.is_valid():
+    if (not f.get("chapter_card",false) and f.key not in ["002/12/1","034/1/1"]) or not emit.is_valid():
      fault(f,at,code,str(p))
      return
     emit.call(code,p)

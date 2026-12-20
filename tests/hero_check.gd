@@ -1,6 +1,15 @@
 extends SceneTree
 func _initialize():
  run.call_deferred()
+func confirm_intro(g):
+ # A title earned during the preceding encounter can still own Enter.
+ for i in 60:
+  if not g.hud.achievement_visible():break
+  g._process(.3)
+  g.key(KEY_ENTER)
+ assert(not g.hud.achievement_visible())
+ g.key(KEY_ENTER)
+
 func run():
  seed(813)
  var g=load("res://main.tscn").instantiate()
@@ -27,7 +36,7 @@ func run():
    var s=b.state
    var e=s.foes[0]
    assert((g.events.scene!="")==bool(hero))
-   if hero:g.key(KEY_ENTER)
+   if hero:confirm_intro(g)
    assert(g.events.scene=="")
    if t==17:
     var a=s.team[0]
@@ -78,7 +87,7 @@ func run():
    b.state.xp=20000
    g.item=g.seq.filter(func(x):return x[0]=="fight")[0]
    g.fight()
-   if hero:g.key(KEY_ENTER)
+   if hero:confirm_intro(g)
    var t=b.state
    for actor in t.team:
     actor.hp=actor.maxhp

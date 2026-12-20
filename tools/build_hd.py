@@ -38,7 +38,7 @@ def upscale(im,n):
     return z
 def make(p):
     name=p.name
-    target=out/(name+'.png')
+    target=out/(p.stem+'.png')
     im=read(p)
     if im.ndim==2:im=cv.cvtColor(im,cv.COLOR_GRAY2BGR)
     h,w=im.shape[:2]
@@ -49,7 +49,9 @@ def make(p):
         if n==4:z=pixels(z)
     else:z=upscale(im,n)
     assert z.shape==(h*n,w*n,im.shape[2])
-    ok,data=cv.imencode('.png',z,[cv.IMWRITE_PNG_COMPRESSION,2])
+    # Pixel maps and foreground masks stay lossless in the runtime build.
+    level=9 if p.stem.isdigit() or p.stem.startswith('front_') else 2
+    ok,data=cv.imencode('.png',z,[cv.IMWRITE_PNG_COMPRESSION,level])
     assert ok
     data.tofile(target)
     with Image.open(target) as f:
@@ -62,7 +64,6 @@ def video(p):
     filters="scale=iw*2:ih*2:flags=lanczos,unsharp=5:5:0.35"
     if title:
         filters="framerate=fps=50:interp_start=0:interp_end=255:scene=8,"+filters
-    if title:target=target.with_suffix(".50.ogv")
     temp=target.with_suffix(".tmp.ogv")
     subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(p),'-vf',filters,'-c:v','libtheora','-q:v','9','-c:a','copy',str(temp)],check=True)
     def info(f):

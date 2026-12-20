@@ -5,11 +5,17 @@ var teaching=false
 var scroll=0
 var rows=[]
 const PAGE=13
+const LIMIT=300
+
+func trim(state):
+ if state.has("dialogue_log") and state.dialogue_log.size()>LIMIT:
+  state.dialogue_log=state.dialogue_log.slice(-LIMIT)
 
 func append(g,entry):
  var state=g.combat.state
  if not state.has("dialogue_log"):state.dialogue_log=[]
  state.dialogue_log.append(entry)
+ if state.dialogue_log.size()>LIMIT:state.dialogue_log.pop_front()
 
 func choice(g,items,index,key):
  append(g,["选项",key,"",items.duplicate(),index])
@@ -18,7 +24,8 @@ func story(g):
  var r=g.item[1]
  if r[1].strip_edges()=="":return
  var key=g.texts.line_id(g.route[g.stage][5],g.seq,g.ix-1)
- append(g,[r[0],key,r[1].replace("\\","").trim_suffix("t")])
+ var text=g.dialogue.color_code.sub(r[1],"",true)
+ append(g,[r[0],key,text.replace("\\","").trim_suffix("t")])
 
 func battle_line(g,row):
  if row[2].strip_edges()!="":
@@ -49,7 +56,7 @@ func open(g,lesson=false):
   elif g.mode in ["battle","win","lost"] and g.events.scene!="":
    var current=g.events.db.dialogue[g.events.scene][g.events.line]
    if current[0]=="pick":history.append(["选项","battle/"+g.events.scene+"/"+str(g.events.line),"",current[1],-1])
-  for entry in history:
+  for entry in history.slice(-LIMIT):
    count+=1
    var number=str(count)
    var name=g.texts.text("speaker/"+entry[0],entry[0]) if entry[0]!="" else ""
@@ -62,6 +69,7 @@ func open(g,lesson=false):
     continue
    var text=g.texts.text(entry[1],entry[2]) if entry[1]!="" else entry[2]
    text=g.dialogue.color_code.sub(text,"",true)
+   text=g.dialogue.old_color.sub(text,"",true)
    var line=""
    var width=0.
    for ch in text:

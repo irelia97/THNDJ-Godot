@@ -2,15 +2,19 @@ shader_type spatial;
 render_mode unshaded,cull_disabled,depth_prepass_alpha;
 uniform sampler2D sheet:source_color,filter_linear_mipmap,repeat_disable;
 uniform sampler2D entrances:source_color,filter_linear_mipmap,repeat_disable;
-uniform vec2 entry_motion=vec2(-20.,0.);
+uniform vec2 entry_motion=vec2(0.); // destination map ID, opening progress
 uniform int kind;
 uniform bool cold;
+uniform float ward=1.;
 uniform vec2 bounds;
 varying vec2 map_pt;
 void vertex(){
  map_pt=VERTEX.xz-vec2(0.,.6*VERTEX.y);
  float phase=COLOR.g*27.+TIME*1.32;
  float wind=sin(phase)+.46*sin(phase*1.84+map_pt.x*.6);
+ if(kind==16 && (abs(COLOR.r-.0625)<.01 || abs(COLOR.r-.8125)<.01)){
+  VERTEX.x+=wind*.034*(1.-UV.y);
+ }
  if(kind==2 || kind==1 && COLOR.r<.49){
   VERTEX.x+=wind*(kind==2?.032:.015)*(1.-UV.y);
  }
@@ -54,6 +58,7 @@ void fragment(){
   if(kind==7 && idx==2.)uv.y=mix(.588,.951,UV.y);
   if(kind==7 && idx==3.)uv.y=mix(.55,.941,UV.y);
   if(kind==9){
+   if(idx==3.)uv=mix(vec2(.21,.085),vec2(.62,.355),vec2(UV.y,1.-UV.x));
    if(idx==0.)uv=mix(vec2(.001,.085),vec2(.999,.355),UV);
    if(idx==1.)uv=mix(vec2(.018,.41),vec2(.465,.98),UV);
    if(idx==2.)uv=mix(vec2(.478,.507),vec2(.99,.883),UV);
@@ -65,7 +70,15 @@ void fragment(){
   }
   if(kind>=10)uv=(vec2(mod(idx,4.),floor(idx/4.))+mix(vec2(.014),vec2(.986),UV))*.25;
   if(kind==13 && idx==9.)uv.y=mix(.515,.706,UV.y);
-  if(kind==15)uv=UV;
+  if(kind==15 || kind==19)uv=UV;
+  if(kind==20)uv=(vec2(mod(idx,3.),floor(idx/3.))+mix(vec2(.005),vec2(.995),UV))/vec2(3.,2.);
+  if(kind==18){
+   // Individual sprites have different margins within the two rows.
+   float col=mod(idx,3.);
+   vec2 center=vec2(col==0.?286.:(col==1.?768.:1253.),idx<3.?251.:766.);
+   uv=(center+(UV-.5)*vec2(276.,499.))/vec2(1536.,1024.);
+  }
+  if(kind==16 && COLOR.g<.42 && idx<8.)uv.x=(mod(idx,4.)+1.-mix(.014,.986,UV.x))*.25;
   // View along the rail. Only the leading bamboo post and lashings show.
   if(kind==11 && idx==9.)uv=(vec2(1.,2.)+mix(vec2(.351,.11),vec2(.454,.94),UV))*.25;
   // Work in atlas-cell coordinates so the rim, spout and bucket stay fixed.
@@ -104,7 +117,7 @@ void fragment(){
    vec2 p=((kind==6?uv:f)-rect.xy)/(rect.zw-rect.xy);
    if(min(p.x,p.y)>=0. && max(p.x,p.y)<=1.){
     float side=p.x-.5;
-    float amount=abs(map_pt.x-entry_motion.x)<2.5?entry_motion.y:0.;
+    float amount=round(UV2.x)==entry_motion.x?entry_motion.y:0.;
     if(style<3.){
      // Lift the hem and gather the two panels away from the centre.
      p.y*=1.+amount*(1.3-abs(p.x-.5));
@@ -126,10 +139,16 @@ void fragment(){
     c.rgb+=vec3(.12,.06,.01)*(.7+.28*sin(TIME*2.8+COLOR.g*17.));
    }
   }
+  if(kind==16 && (idx==8. || idx==11. || idx==12.)){
+   float pulse=.7+.3*sin(1.85*TIME+COLOR.g*5.);
+   vec2 center=idx==8.?vec2(.5,.26):vec2(.5,.51);
+   float light=1.-smoothstep(.015,.18,length(UV-center));
+   c.rgb+=pulse*light*(idx==8.?vec3(.34,.21,.65):vec3(.62,.38,.12));
+  }
   if(kind==9)c.rgb*=vec3(.84,.86,.87);
   if(kind==8)c.rgb*=vec3(.89,.87,.81);
   if(kind==5)c.rgb*=mix(vec3(.69,.76,.84),vec3(.94,.89,.75),COLOR.g);
-  if(kind==6 && COLOR.b<.8)c.rgb=mix(c.rgb*vec3(.62,.8,1.),vec3(.77,.84,.96),.43);
+  if(kind==6 && COLOR.b<.8)c.rgb=mix(c.rgb,mix(c.rgb*vec3(.62,.8,1.),vec3(.77,.84,.96),.43),ward);
   if(kind==2){
    c.a*=1.-smoothstep(.88,1.,max(abs(q.x),abs(q.y)));
    c.rgb*=vec3(.73+.4*COLOR.g,.98,1.14-.32*COLOR.g)*COLOR.b;

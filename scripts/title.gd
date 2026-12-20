@@ -77,21 +77,21 @@ func _ready():
  font.font_names=["SimSun","Microsoft YaHei"]
  roman.font_weight=400
  roman.font_names=["Georgia","Times New Roman"]
- choice=int(FileAccess.file_exists(g.SAVE))
- for depth in [1,2,4,6,8,11,12,14,15]:
+ choice=int(g.slots.scan(g))
+ for depth in [1,2,4,6,11,12,14,15]:
   var box=Node2D.new()
   add_child(box)
   layers[str(depth)]=box
   var cm=CanvasItemMaterial.new()
   cm.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD if float(depth) in g.media.title.additive else CanvasItemMaterial.BLEND_MODE_MIX
-  if depth in [2,4,8]:
+  if depth in [2,4]:
    var v=VideoStreamPlayer.new()
    var clip=VideoStreamTheora.new()
    clip.file=g.pack_path(g.media.title.videos[str(depth)])
    v.stream=clip
    v.loop=true
    v.expand=true
-   v.size=Vector2(720,480) if depth==8 else Vector2(800,600)
+   v.size=Vector2(800,600)
    v.material=cm
    box.add_child(v)
    v.play()
@@ -103,7 +103,7 @@ func _ready():
    var s=Sprite2D.new()
    s.centered=false
    s.material=cm
-   var original_bg=depth==1 and "--original-art" in OS.get_cmdline_user_args()
+   var original_bg=depth==1 and "--original-art" in OS.get_cmdline_user_args() and not ProjectSettings.get_setting("application/config/hd_demo",false)
    s.texture=g.artwork("menu1.jpg" if original_bg else g.media.title.images[str(depth)])
    if depth==1 and not original_bg:
     s.scale=Vector2(800,600)/s.texture.get_size()
@@ -161,7 +161,8 @@ func se(i):
 func _process(dt):
  if visible!=(g.mode=="title"):
   visible=g.mode=="title"
-  for k in ["2","4","8"]:layers[k].get_child(0).paused=not visible
+  for k in ["2","4"]:
+   if layers.has(k):layers[k].get_child(0).paused=not visible
  if not visible:return
  if snow:
   snow_time+=dt/Engine.time_scale
@@ -172,8 +173,8 @@ func _process(dt):
  for k in layers:
   if k=="buttons":continue
   var ob=layers[k]
-  ob.visible=frame.has(k) and frame[k][6]>0 and not (k=="8" and g.media.title.ripples.enabled)
-  if k in ["2","4","8"]:ob.get_child(0).paused=not ob.visible
+  ob.visible=frame.has(k) and frame[k][6]>0
+  if k in ["2","4"]:ob.get_child(0).paused=not ob.visible
   if not ob.visible:continue
   var v=frame[k]
   ob.transform=Transform2D(Vector2(v[0],v[2]),Vector2(v[3],v[1]),Vector2(v[4],v[5]))
@@ -218,6 +219,11 @@ func draw_buttons(c):
   var o=origins[i]+Vector2.RIGHT*wide.select_offset*smoothstep(0.,1.,focus[i])
   var on=i==choice
   var button=g.media.title.buttons[i]
+  if on:
+   var accent=Color("8f233a",color.a*focus[i])
+   var edge=o+Vector2(212,117)
+   c.draw_line(edge,edge+Vector2(135.*focus[i],0),accent,1.4,true)
+   c.draw_circle(edge+Vector2(135.*focus[i],0),2.6,accent,true,-1,true)
   c.draw_texture(g.artwork(g.media.title.button_on if on else g.media.title.button_off),o,color)
   magatama(c,o,on,color.a,focus[i])
   if g.texts.replaced("title",i):
@@ -232,6 +238,8 @@ func draw_buttons(c):
    var area=Rect2(0,0,sub.get_width()*minf(1,hover*g.media.motion.title_hover_rate),29)
    if area.size.x>0:c.draw_texture_rect_region(sub,Rect2(o+Vector2(196,128),area.size),area,color)
  if ticks>=69:
+  if not g.controls.touch and choice==1 and not g.slots.title_has_save:
+   c.draw_string(g.hud.font,Vector2(222,584),"暂无存档",1,356,15,Color("472539"))
   for j in 2:
    var p=Vector2(-115,585)+Vector2.ONE*(1-j)
    var ink=Color.WHITE if not j else Color.BLACK
@@ -262,7 +270,7 @@ func choose(step,ok):
   choice=posmod(choice+step,5)
   se(1)
  if not ok:return
- if choice==1 and not FileAccess.file_exists(g.SAVE):
+ if choice==1 and not g.slots.title_has_save:
   se(3)
   g.notice=g.texts.ui("no_save")
   g.until=g.clock+1.6
@@ -270,9 +278,8 @@ func choose(step,ok):
  se(2)
  match choice:
   0:
-   g.combat.reset()
-   g.intro.begin()
-  1:g.restore()
+   g.difficulty.open(g)
+  1:g.slots.open(g,false)
   2:g.menu("rewards")
-  3:g.menu("chapters")
+  3:g.chronicle.open(g)
   4:get_tree().quit()

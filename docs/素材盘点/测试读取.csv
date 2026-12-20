@@ -1,0 +1,20 @@
+﻿测试,附加选项,读取路径数,报错数,末段标记
+all_skills,,266,0,"Phoenix impact OK (315.0, 431.5376) [176, 180, 184, 188] targets 1; Volcano bomb OK; All skills OK 138 effects 160 ticks 16181"
+chapter_audio,--test-sound,273,0,"Home curtains, desert recovery and return crystal OK; Battle audio routing OK 24; Chapter audio PCM OK 72"
+chapter_party_art,,162,0,Chapter two party art OK
+chapter_staging,,173,0,Chapter staging OK
+chapter_two,--test-transitions --fish,328,0,Revisit mirror OK 38; Revisit mayor OK; Fish trip OK 1.0 1
+chapter_two_art,,161,0,31 occlusion OK 27 triangles; 76 occlusion OK 74 triangles; Chapter two art OK
+chapter_two_rules,,146,0,Chapter two grade and boss rules OK
+check,--normal,575,0,"Fish market, restaurant, fire, recipe 10, AGI +9 and restore OK; Ability allocation OK; Door lock, tutorial choice, buffs, timeout OK"
+dialogue_check,,199,0,Hold dialogue OK; Direct story and battle choices OK; Dialogue reveal and skip OK
+field_decor,,300,0,Decorations OK 45 maps 31 bases
+heroine_dialogue,,163,0,Heroine dialogue OK 49 original=false
+interlude_save,,156,0,Interlude save roundtrip OK; Mirror hall roundtrip and nine equipment formulas OK; Chapter 2 opening both choices and reload OK
+map_projection,,380,0,Map projection OK 77
+nao_rooms,,194,0,Nao rooms OK
+pack,,0,0,Pack OK 3084 resources
+party_review,,127,0,"(2560, 1440)"
+ring_check,--ring-test,194,0,Quick victory OK; Quick defeat OK; Ring checks OK
+shop_edges,,169,0,Shop boundaries OK
+title_ink,,114,0,Title ink OK 7

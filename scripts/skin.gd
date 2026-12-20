@@ -59,7 +59,7 @@ func butterfly(x,y,r,angle=0.):
 func frame(x,y,w,d,c,r=9,bright=false,opacity=1.,tip=null):
  var a=PackedVector2Array()
  var colors=PackedColorArray()
- var radius=minf(minf(w,d)*.49,maxf(r,d*.46))
+ var radius=minf(minf(w,d)*.49,maxf(r,minf(d*.3,16.)))
  for corner in 4:
   if tip!=null:
    var edge=0 if tip.y<y else 2 if tip.y>y+d else 1 if tip.x>x+w else 3
@@ -88,26 +88,18 @@ func frame(x,y,w,d,c,r=9,bright=false,opacity=1.,tip=null):
  a.append(a[0])
  h.draw_polyline(a,Color(gold if bright else mist,(.87 if bright else .54)*opacity),1.35,true)
 func ribbon(x,y,w,d,c,selected):
- var points=PackedVector2Array()
- var colors=PackedColorArray()
- for side in [-1,1]:
-  for j in 65:
-   var t=j/64. if side<0 else 1.-j/64.
-   if side==1 and (j==0 or j==64):continue
-   var s=sin(t*PI)
-   var edge=pow(maxf(0,s),.32)
-   var p=Vector2(x+w*t,y+d*.5+side*d*.5*edge+sin(t*TAU)*d*.11)
-   points.append(p)
-   var tint=c.lerp(rose if selected else mist,(.38 if side<0 else .04)+.13*cos(t*TAU))
-   colors.append(Color(tint,.955))
- h.draw_polygon(points,colors)
+ # A straight text baseline and bounded ends leave room for long labels.
+ var edge=minf(d*.25,w*.08)
+ var points=PackedVector2Array([Vector2(x,y+d*.5),Vector2(x+edge,y+1),Vector2(x+w-edge,y+1),
+  Vector2(x+w,y+d*.5),Vector2(x+w-edge,y+d-1),Vector2(x+edge,y+d-1)])
+ var left=Color("8b304c") if selected else c
+ var right=Color("592141") if selected else ink
+ h.draw_polygon(points,PackedColorArray([left,left,right,right,right,left]))
  points.append(points[0])
- h.draw_polyline(points,Color(gold if selected else mist,.87),1.35,true)
+ h.draw_polyline(points,Color(gold if selected else mist,.86),1.15,true)
  if selected:
-  for side in [-1,1]:
-   var tip=x+w*.5+side*w*.46
-   glow(tip,y+d*.5,23,rose)
-   star(tip,y+d*.5,7,gold)
+  stroke(x+edge,y+1,x+minf(w*.48,132.),y+1,Color("ffe4af"),1.6)
+  h.jewel(x+w-edge-3,y+d*.5,3,gold)
 func drift(x,y,w,d,n):
  for j in n:
   var t=g.clock*g.media.visual.hud_theme.drift+j*3.7
@@ -125,17 +117,30 @@ func blossom(x,y,r,c):
  h.draw_circle(Vector2(x,y),r*.26,ink)
 var chapter_key=""
 var chapter_start=-1
+func notice(text,y):
+ var w=clampf(h.font.get_string_size(text,0,-1,20).x+90.,240.,1050.)
+ var x=(1280.-w)*.5
+ frame(x,y,w,48,Color("0b1e30fa"),10,true)
+ moon(x+26,y+24,12)
+ h.moon.fit(text,x+51,y+31,w-67,20,paper)
+
 func chapter_alpha(key,now):
  if chapter_key!=key or chapter_start==-1:
   chapter_key=key
   chapter_start=now
  var hold=g.media.motion.chapter_seconds
  return 1.-smoothstep(hold,hold+maxf(.01,g.media.motion.chapter_fade),(now-chapter_start)*.001)
-func chapter(offset=0):
+func chapter_label():
  var back=g.combat.state.get("side_return",[])
  var row=g.route[g.stage if back.is_empty() else int(back[0])]
- var alpha=1. if g.mode=="field" else chapter_alpha(row[5],Time.get_ticks_msec())
- if alpha>0:title(g.texts.ui("chapter_one")+"   /   "+g.texts.chapter(row),alpha,offset)
+ if row[5] in [g.interlude.DESERT,g.interlude.TOWN] or g.interlude.detail.rooms.has(str(g.map_id)) or g.map_id in [36,37,43,44,45]:return "第二章   /   "+g.texts.chapter(row)
+ return g.texts.ui("chapter_one")+"   /   "+g.texts.chapter(row)
+
+func chapter(offset=0):
+ # Dialogue and exploration share one timer, even across events with the same title.
+ var label=chapter_label()
+ var alpha=chapter_alpha(label,Time.get_ticks_msec())
+ if alpha>0:title(label,alpha,offset)
  return alpha
 func title(s,opacity=1.,offset=0):
  var w=clampf(h.serif.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+84,195,610)
@@ -200,6 +205,9 @@ func speaker(name):
  if g.mode=="read" and (g.passages.active or g.source=="field"):
   var key=g.texts.book_id(g.reading_event,g.line_no)
   var who=targets.get(key,"")
+  var ids=g.interlude.detail.voices.get(g.reading_event,[])
+  if g.line_no<ids.size():who=ids[g.line_no]
+  if who=="0":who=g.reading_event.get_slice("/",1)
   if who.is_valid_int() and int(who)<0:
    var idx=-int(who)-1
    if idx<g.party.size() and g.party[idx].visible:return g.party[idx]
@@ -226,11 +234,35 @@ func anchor(name):
  var foot=g.cam.unproject_position(node.global_position)
  var head=g.cam.unproject_position(sprite.global_position)
  head.y-=sprite.texture.get_height()*.125*sprite.pixel_size*720./g.cam.size
+ if g.mode=="talk" and node in g.party and g.actions.at_home_desk():
+  # Leave the monitor visible above the two actors.
+  head.y=minf(head.y,g.cam.unproject_position(Vector3(13.,0.,10.)).y)
  if foot.x<0 or foot.x>1280 or foot.y<0 or head.y>720:return []
  return [head,foot]
+# Align visible shoulders to the inner gold edge even on padded atlases.
+var portrait_bounds={}
+func portrait_rect(file,right,bottom,side):
+ var texture=g.artwork(file)
+ if not portrait_bounds.has(file):
+  var im=texture.get_image()
+  var edge=im.get_height()
+  while edge>0:
+   var count=0
+   for x in im.get_width():
+    if im.get_pixel(x,edge-1).a>.25:count+=1
+    if count>=3:break
+   if count>=3:break
+   edge-=1
+  portrait_bounds[file]=float(edge)/im.get_height() if edge else 1.
+ var size=texture.get_size()
+ var q=size*minf(side/size.x,side/size.y)
+ return Rect2(Vector2(right-(side+q.x)*.5,bottom-q.y*portrait_bounds[file]),q)
+
 func talk(name,portrait):
  var d=g.dialogue
  d.sync(g)
+ if portrait=="" and not g.hd.is_empty() and g.mode in ["talk","read"]:
+  portrait=g.visitors.portrait(g.route[g.stage][5] if g.mode=="talk" else g.reading_event,name,g.item[1][1] if g.mode=="talk" else g.reading[g.line_no][1])
  var face=portrait!=""
  var label=g.texts.text("speaker/"+name,name) if name!="" else ""
  var info=layout(d.body,face,label)
@@ -241,7 +273,7 @@ func talk(name,portrait):
  var w=width+57+portrait_size
  var target=anchor(name)
  # Leave the central formation unobscured during the dojo exchange.
- if g.stage in [14,15,16] and g.mode=="talk":target=[]
+ if (g.stage in [14,15,16,30] or (g.stage==28 and g.ix>=18)) and g.mode=="talk":target=[]
  var x=(1280.-w)*.5
  var y=680.-height
  var below=false
@@ -262,8 +294,9 @@ func talk(name,portrait):
   y=clampf(y,99.,698.-height)
   last_tip=tip
  last_box=Rect2(x,y,w,height)
- frame(x,y,w,height,ink,12,true,1.,last_tip if not target.is_empty() and not last_box.has_point(last_tip) else null)
- if face:h.art(portrait,x+width+37,y+height-portrait_size-2,portrait_size,portrait_size)
+ frame(x,y+4,w,height,Color("070b19"),12,false,.42)
+ frame(x,y,w,height,Color("0c192cf9"),12,true,1.,last_tip if not target.is_empty() and not last_box.has_point(last_tip) else null)
+ if face:h.draw_texture_rect(g.artwork(portrait),portrait_rect(portrait,x+width+37+portrait_size,y+height-1,portrait_size),false)
  if label!="":
   var span=clampi(label.length()*23+63,123,w-portrait_size-28)
   var start=x+w-portrait_size-span-15 if below and last_tip.x<x+w*.5 else x+15
@@ -272,6 +305,9 @@ func talk(name,portrait):
   d.draw(h,label,start+15,y+4,span-30,mini(21,int((span-30)/maxi(1,label.length()))),paper,false,true)
  var line=roundi(z*1.36)
  d.draw(h,d.body,x+29,y+(height-(info[3]-1)*line)*.5+z*.42,width,z,paper)
+ if g.mode in ["talk","read"] and not g.backlog.visible:
+  var p=Vector2(x+width+18.,y+height-14.+1.6*sin(g.clock*4.))
+  h.draw_polyline(PackedVector2Array([p+Vector2(-5,-3),p+Vector2(0,2),p+Vector2(5,-3)]),gold,2.,true)
 func fit(s,w,z,height):
  while z>11:
   var lines=1
@@ -285,12 +321,22 @@ func fit(s,w,z,height):
   if z+(lines-1)*roundi(z*1.36)<=height:break
   z-=1
  return z
-func choices(items,sel,key,battle=false):
- var y=360-items.size()*32 if not battle else 585-items.size()*32
- var x=386 if not battle else 76
+func choice_rect(count,i,active):
+ var grow=40 if active else 0
+ return Rect2(386-grow,360-(count-1)*32-26.5+i*64,508+2*grow,53)
+
+func choice_at(pos,count,selected):
+ for i in count:
+  if choice_rect(count,i,i==selected).has_point(pos):return i
+ return -1
+
+func choices(items,sel,key,battle=false,question=""):
+ var origin=choice_rect(items.size(),0,false).position
+ var y=origin.y
+ var x=origin.x
  if not battle:
   h.box(0,0,1280,720,Color("03141988"))
-  g.dialogue.draw(h,g.texts.ui("choice"),x,y-29,508,26,paper,false,true)
+  g.dialogue.draw(h,question if question!="" else g.texts.ui("choice"),x,y-29,508,26,paper,false,true)
   glow(640,352,307,jade)
   for r in [278,284]:
    h.draw_arc(Vector2(640,355),r,0,TAU,120,Color(mist,.23),1.,true)
@@ -300,10 +346,10 @@ func choices(items,sel,key,battle=false):
    star(p.x,p.y,7,gold)
   drift(275,130,724,489,52)
  for i in items.size():
-  var top=y+i*64
   var active=sel==i
-  var grow=40 if active else 0
-  ribbon(x-grow,top,508+2*grow,53,red if active else ink,active)
+  var rect=choice_rect(items.size(),i,active)
+  var top=rect.position.y
+  ribbon(rect.position.x,top,rect.size.x,rect.size.y,red if active else ink,active)
   if active:butterfly(x+13,top+21+sin(g.clock*3)*3,19,-.3)
   var label=g.texts.text(key+"/"+str(i),items[i])
   g.dialogue.draw(h,label,x+48,top+34,412,fit(label,412,23,39),paper,false,true)
@@ -344,7 +390,7 @@ func field(sys):
   h.draw_polyline(line,gold,1.6,true)
  h.draw_circle(here,6,ink,true,-1,true)
  h.draw_circle(here,4,gold,true,-1,true)
- if g.town.next_gate>=0 or g.map_id==g.route[g.stage][0]:
+ if g.town.next_gate>=0 or g.map_id==g.route[g.stage][0] or g.map_id==32:
   var aim=g.at(g.goal)
   var dot=origin+Vector2(aim.x,aim.z)*scale
   var objective=Color(g.media.visual.hud_theme.objective)
@@ -359,6 +405,9 @@ func field(sys):
   else:
    h.draw_circle(dot,6,ink,true,-1,true)
    h.draw_circle(dot,4.5,objective,true,-1,true)
+ for i in 40:
+  var ray=Vector2.from_angle(i*TAU/40.)
+  stroke(center.x+ray.x*81,center.y+ray.y*81,center.x+ray.x*85,center.y+ray.y*85,Color(gold,.68),1.)
  for i in 4:
   var tip=center+Vector2.UP.rotated(PI*.5*i)*88
   celestial(tip,i)
@@ -399,7 +448,8 @@ const ARCHIVE_SIGNS=[
  '<path d="M6 32L18 15L41 9L83 29L95 52L87 72L30 91Z"/><path fill="#7c4325" d="M9 34L36 42L30 55L30 87ZM31 88L43 61L61 64L86 71ZM60 63L73 35L92 53L86 70Z"/><path fill="none" d="M8 32L35 41L46 21L80 30M18 16L46 21L40 10M35 42L58 47L74 35L50 38ZM35 42L30 55L45 62L60 64L58 47"/>',
  '<path d="M5 57L65 14L95 38V47L36 91L5 66Z"/><path fill="#673b26" d="M5 56L65 12L95 37L36 81Z"/><path fill="none" d="M13 56L65 18L88 37L36 75ZM39 47L47 38L56 43L50 53ZM50 53L60 46L66 50L55 58Z"/>',
  '<path fill="#754227" d="M4 65L22 25L52 39L91 27L96 77L48 84Z"/><path d="M10 61L25 19Q45 16 52 32Q63 18 86 23L88 69Q60 66 48 80Q38 67 10 61Z"/><path stroke="#b67739" fill="none" d="M48 78L52 33M26 32Q38 30 46 40M23 41Q35 40 43 48M20 50Q32 49 40 57M60 40Q70 33 80 34M59 48Q68 42 80 43M58 57Q68 51 81 52"/>',
- '<path fill="#7d4223" d="M27 4H73V40L50 54L27 40Z"/><path d="M39 4H61V46L50 54L39 46Z"/><path stroke="#794423" d="M47 14H53M47 25H53M47 36H53"/><circle cx="50" cy="55" r="5"/><path d="M50 50L58 65L77 68L63 80L66 96L50 88L34 96L37 80L23 68L42 65Z"/><path fill="#824524" stroke="none" d="M50 53V76L58 66ZM50 76L75 69L62 80ZM50 76L65 94L50 87ZM50 76L36 94L38 79ZM50 76L26 69L42 66Z"/>'
+ '<path fill="#7d4223" d="M27 4H73V40L50 54L27 40Z"/><path d="M39 4H61V46L50 54L39 46Z"/><path stroke="#794423" d="M47 14H53M47 25H53M47 36H53"/><circle cx="50" cy="55" r="5"/><path d="M50 50L58 65L77 68L63 80L66 96L50 88L34 96L37 80L23 68L42 65Z"/><path fill="#824524" stroke="none" d="M50 53V76L58 66ZM50 76L75 69L62 80ZM50 76L65 94L50 87ZM50 76L36 94L38 79ZM50 76L26 69L42 66Z"/>',
+ '<rect x="14" y="6" width="72" height="88" rx="9" fill="#733f29"/><circle cx="50" cy="35" r="17"/><path d="M24 80Q28 56 50 56T76 80Z"/>'
 ]
 func emblem(i,p):
  if not archive_art.has(i):

@@ -87,7 +87,7 @@ def compile_title():
    al[dep]=[bb.get(n,True) for _ in range(4)][3]/256 if mul else 1
  (out/'timeline.json').write_text(json.dumps(frames))
  for t,d in a:
-  if t!=39:continue
+  if t!=39 or u(d[:2])==11:continue
   pack=[x for i,x in tags(d,4) if i==61]
   if not pack:continue
   flv=bytearray(b'FLV\x01\x01\x00\x00\x00\x09'+bytes(4))

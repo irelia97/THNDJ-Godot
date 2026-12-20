@@ -37,7 +37,7 @@ func run():
   var clip=player.melody(n)
   assert(clip.data.count(0)<clip.data.size()/2)
   print("Score +",n," seconds ",clip.get_length())
- g.key(KEY_F8)
+ g.key(KEY_F6)
  g.vm.write_variable(s,41,3)
  assert(not player.playing)
  print("Score audio OK")

@@ -3,79 +3,28 @@ extends RefCounted
 const CENTER=Vector2(640,360)
 const VIOLET=Color("9b79ff")
 
-func arm(h,tr,cloth,shoulder,elbow,wrist,angle,mode):
- var shadow=Color("191221")
- h.draw_circle(shoulder,21.,shadow,true,-1,true)
- h.draw_circle(elbow,19.,shadow,true,-1,true)
- for part in 2:
-  var start=shoulder if part==0 else elbow
-  var end=elbow if part==0 else wrist
-  var size=start.distance_to(end)
-  if size<1.:continue
-  h.draw_set_transform_matrix(tr*Transform2D((end-start).angle(),start))
-  h.draw_line(Vector2(-3,0),Vector2(size,0),shadow,36.,true)
-  var src=Rect2(207,92,43,31) if part==0 else Rect2(224,91,51,33)
-  h.draw_texture_rect_region(cloth,Rect2(-6,-19,size+9.,38.),src)
-  if part==1:
-   h.draw_texture_rect_region(cloth,Rect2(size-26,-18,29,36),Rect2(250,89,26,35))
-  h.draw_set_transform_matrix(tr)
-  if part==0:
-   h.draw_circle(shoulder,18.,Color("342c3f"),true,-1,true)
-   h.draw_texture_rect_region(cloth,Rect2(shoulder-Vector2(16,15),Vector2(33,30)),Rect2(213,94,31,28))
-   h.draw_arc(shoulder,17.,3.45,5.29,12,Color("877789"),2.,true)
- h.draw_set_transform_matrix(tr*Transform2D(angle,wrist))
- h.draw_circle(Vector2(9,0),17.,Color("17111e"),true,-1,true)
- h.draw_circle(Vector2(9,-1),14.,Color("4e435a"),true,-1,true)
- for i in 4:
-  var d=Vector2.from_angle((i-1.5)*(.26 if mode==0 else .075))
-  var base=Vector2(13,(i-1.5)*6.)
-  var length=[17.,23.,21.,15.][i] if mode==0 else (30. if i==1 or (mode==2 and i==2) else 3.)
-  var tip=base+d*length
-  h.draw_line(base,tip,Color("160f20"),9.,true)
-  h.draw_line(base,tip,Color("81718c"),5.,true)
- h.draw_line(Vector2(5,11),Vector2(19,19),Color("665877"),8.,true)
- h.draw_set_transform_matrix(Transform2D.IDENTITY)
-
 func caster(b,h,f,t,home):
- var scale=b.foe_scale(f.actor)
+ var height=b.foe_height(f.actor)
  var first=f.hits[0]
  var open=smoothstep(0. if f.id==331 else 6.,26.,t)*(1.-smoothstep(f.hits[-1]+4.,f.end-f.start-1.,t))
- var push=smoothstep(first-29.,first-17.,t)
  var standing=f.id==331
  var p=home if standing else home-Vector2(0,(58.+5.*sin(t*.12))*open)
  h.draw_set_transform(home,0.,Vector2(1.,.23))
  h.draw_circle(Vector2.ZERO,31. if standing else 31.-9.*open,Color(.04,.02,.09,.43))
  h.draw_set_transform_matrix(Transform2D.IDENTITY)
- var tex=b.poses.enemy(f.actor.img,0)
- var cloth=b.poses.enemy(f.actor.img,2)
- var tr=Transform2D(0.,p).scaled_local(Vector2.ONE*scale).translated_local(-Vector2(85,270))
- if open<.01:
-  h.draw_set_transform_matrix(tr)
-  h.draw_texture(tex,Vector2.ZERO)
-  h.draw_set_transform_matrix(Transform2D.IDENTITY)
-  return
- var ether=f.id==332
- var left=Vector2(146,191).lerp(Vector2(167,213) if ether else Vector2(182,142),open)
- var right=Vector2(99,188).lerp(Vector2(104,143) if standing else Vector2(131,141),open)
- if f.id==333:right=Vector2(99,188).lerp(Vector2(57,168).lerp(Vector2(246,139),push),open)
- var tint=Color("ffe8ad") if standing else Color("c596ff") if ether else Color.WHITE
- if not ether:
-  var finger=tr*(left-Vector2(0,34))
-  h.skin.glow(finger.x,finger.y,33.,Color(tint,open))
- h.draw_set_transform_matrix(tr)
- var far_elbow=Vector2(148,163).lerp(Vector2(156,178) if ether else Vector2(178,184),open)
- arm(h,tr,cloth,Vector2(129,141),far_elbow,left,1.41 if ether else -1.56,0 if ether else 2)
- h.draw_set_transform_matrix(tr)
- h.draw_texture(tex,Vector2.ZERO)
- # Cover the resting glove with a folded panel of the cloak.
- h.draw_colored_polygon(PackedVector2Array([Vector2(95,144),Vector2(114,160),Vector2(120,207),Vector2(85,222)]),Color("302738"))
- h.draw_line(Vector2(98,154),Vector2(89,219),Color("574361"),5.,true)
- var elbow=Vector2(99,167).lerp(Vector2(59,190),open)
- if f.id==333:elbow=Vector2(99,167).lerp(Vector2(51,185).lerp(Vector2(163,148),push),open)
- arm(h,tr,cloth,Vector2(83,143),elbow,right,lerpf(2.86,0.,push) if f.id==333 else -1.48,1 if f.id==333 else 2)
- if f.id!=333:
-  var tip=tr*(right-Vector2(0,34))
-  h.skin.glow(tip.x,tip.y,40.,Color(tint,open))
+ var index=0
+ if open>.02:
+  index=1 if open<.42 else 2 if standing else 4 if f.id==332 or t<first-20. else 5
+ var rim=Color.WHITE if f.id==333 else VIOLET
+ h.skin.glow(p.x,p.y-height*.64,height*.84,Color(rim,.36*open))
+ if open>0. and open<.32:index=b.opponents.LOAD_POSE if t<first else b.opponents.FINISH
+ b.opponents.draw(h,f.actor,index,p,height)
+ var glow=Color("ffe8ad") if standing else VIOLET if f.id==332 else Color.WHITE
+ var hands={2:[Vector2(100,-235)],4:[Vector2(-145,-223),Vector2(139,-223)],5:[Vector2(145,-240)]}
+ for offset in hands.get(index,[]):
+  var q=p+offset*height/392.
+  h.skin.glow(q.x,q.y,37.,Color(glow,open))
+  h.draw_circle(q,2.6*open,Color.WHITE,true,-1,true)
 
 func wave(h,f,t):
  var hit=f.hits[0]

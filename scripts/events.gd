@@ -40,7 +40,12 @@ func tick(dt,manual,retrying=false):
   var target=g.at(obj[0])
   node.position=node.position.move_toward(target,dt*3.5)
   var hover=not g.hd.is_empty() and obj[1].img in ["c小蜜蜂.png","c蜂后.png","c蝙蝠.png","c暗影之眼.png","c魔剑.png","c小幽灵.png","c冰霜巨龙.png","c影牙巨龙.png","c鱼.png"]
-  if node.position!=target or hover:
+  if g.map_id==36 and not g.hd.is_empty() and obj[1].img in ["c小蛇.png","c蝎子.png"]:
+   # Drive a complete cycle by tile distance and settle at the destination.
+   var sprite=node.get_child(1)
+   var remaining=clampf(node.position.distance_to(target),0.,1.)
+   sprite.frame=int(sprite.frame/4)*4+int((1.-remaining)*4.)%4
+  elif node.position!=target or hover:
    var sprite=node.get_child(1)
    sprite.frame=int(sprite.frame/4)*4+int(g.clock*g.media.motion.enemy_frame_rate)%4
   if not retrying and (g.town.auto or not g.walk.is_empty()):continue
@@ -217,6 +222,7 @@ func prepare():
   lever=node.get_child(1)
   lever.frame=int(obj[3])+(12 if s.levers.has(id) and id!="15" else 0)
   if id=="15":node.visible=gate_open()
+ prepare_story_foe()
  for mob in db.mobs.get(id,[]):
   var cell=int(mob.y*g.m.w+mob.x)
   var prefix=mob.key.substr(3).rsplit("/",true,1)[0]
@@ -233,6 +239,23 @@ func prepare():
   if mob.key=="Map012/7/1":
    field[-1][3]=0.
    bat_route(field[-1],0.)
+
+# Story fights already use the route's contact trigger. Supply only the
+# missing field actor, never a second roaming enemy or a second trigger.
+func prepare_story_foe():
+ var route=g.route[g.stage]
+ if int(route[0])!=g.map_id:return
+ var key=route[5]
+ var role=g.track.db[g.stage][2].get(key.get_slice("/",1))
+ if role==null or role[2] not in g.field_art.people.FOES:return
+ if db.mobs.get(str(g.map_id),[]).any(func(m):return m.key=="Map"+key):return
+ var prefix=key.rsplit("/",true,1)[0]
+ if g.npcs.any(func(a):return a[1].rsplit("/",true,1)[0]==prefix):return
+ var cell=int(role[0]+role[1]*g.m.w)
+ var node=g.actor(role[2],cell,key)
+ node.set_meta("story_foe",key)
+ g.npcs.append([cell,key,node])
+
 func use_switch():
  var s=g.combat.state
  var id=str(g.map_id)
@@ -295,6 +318,34 @@ func engage():
    challenge(obj)
    return true
  return false
+# MOD 027/071/075. Only landed steps with no touch event consume the counter.
+const DESERT_STEPS={67:30,68:40,71:30}
+const DESERT_TROOPS={67:[35,36,37,33],68:[37,36,35],71:[37,36,35]}
+const RANDOM_FIGHT="desert_random"
+func reset_steps():
+ var s=g.combat.state
+ s.erase("desert_steps")
+ if DESERT_STEPS.has(g.map_id):
+  var n=DESERT_STEPS[g.map_id]
+  s.desert_steps=rng.randi_range(0,n-1)+rng.randi_range(0,n-1)+1
+
+func desert_fight(troop):
+ var enemy=g.combat.db.groups[str(int(troop))][0]
+ return ["fight",enemy.name,enemy.img,int(troop),"b沙漠.jpg",[],true]
+
+func desert_step():
+ if not DESERT_STEPS.has(g.map_id) or g.mode!="field" or active!="":return false
+ var s=g.combat.state
+ if not s.has("desert_steps"):reset_steps()
+ s.desert_steps-=1
+ if s.desert_steps>0:return false
+ var pool=DESERT_TROOPS[g.map_id]
+ var troop=pool[rng.randi_range(0,pool.size()-1)]
+ reset_steps()
+ s.cleared.erase(RANDOM_FIGHT)
+ challenge([null,{"key":RANDOM_FIGHT,"fight":desert_fight(troop)}])
+ return true
+
 func challenge(obj):
  if obj[1].has("script"):
   g.begin_side(obj[1].script)
@@ -305,6 +356,8 @@ func challenge(obj):
  g.town.auto=false
  g.fight()
 func can_escape():
+ if active==RANDOM_FIGHT:return true
+ if active=="" and g.stage>=g.second.initial_stage and g.item is Array and g.item.size()>6 and g.item[0] is String and g.item[0]=="fight":return g.item[6]
  for obj in field:
   if obj[1].key==active:return obj[1].can_escape
  return false
@@ -314,6 +367,16 @@ func finish():
  if outcome=="escape":
   var s=g.combat.state
   for mob in db.mobs.get(str(g.map_id),[]):
+   if mob.key==active and mob.has("retreat"):
+    var row=int(g.player.get_child(1).frame/4)
+    var step=[-int(g.m.w),1,-1,int(g.m.w)][row]
+    var occupied=g.passages.occupancy(g)
+    for i in int(mob.retreat):
+     if not g.passages.can_walk(g,g.cell,g.cell+step,occupied):break
+     g.train.step(g,g.cell+step,row)
+    g.passages.pending=-1
+    g.delay=0.
+    break
    if mob.key!=active or not mob.has("escape_wait"):continue
    if not s.has("escape_timers"):s.escape_timers={}
    s.escape_timers[active]=mob.escape_wait[1]
@@ -410,11 +473,11 @@ func after():
   outcome="victory"
   g.combat.victory_pending=true
   g.combat.sync_victory()
- if g.mode=="lost" and t in [16,27]:
+ if g.mode=="lost" and t in [16,27,211]:
   outcome="defeat"
   g.logtext="败北后继续剧情"
   g.mode="win"
- if t==27:
+ if t in [27,51]:
   if g.mode=="battle" and not s.get("abort_page",false):g.combat.hero_turn()
   if s.get("abort_page",false) and g.mode=="battle":
    outcome="timeout"
@@ -435,6 +498,7 @@ func save():
  return [active,scene,line,selected,choice,eligible,checkpoint,outcome]
 func restore(a):
  active=a[0]
+ if active==RANDOM_FIGHT:g.item=desert_fight(g.combat.state.troop)
  scene=a[1]
  line=int(a[2])
  selected=int(a[3])

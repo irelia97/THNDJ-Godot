@@ -14,7 +14,7 @@ const ROOM={
  566:["rooms",2,1.,2.,2.26,2.1],576:["wares",1,.5,3.,1.54,2.82],
  577:["wares",0,.5,3.,1.56,2.84],578:["wares",0,.5,3.,1.56,2.84],
  579:["wares",2,.5,3.,1.42,2.86],591:["wares",3,.5,2.,1.2,1.7],
- 600:["rooms",10,1.5,2.,3.,2.17],605:["rooms",14,.5,2.,1.63,1.91],
+ 600:["furnish",12,1.5,2.2,3.46,2.71],605:["rooms",14,.5,2.,1.63,1.91],
  603:["rooms",11,.5,2.,1.52,2.],604:["rooms",11,.5,2.,1.52,2.],
  541:["wares",4,.5,2.,1.95,2.]
 }
@@ -57,6 +57,9 @@ func prepare(id,w,rows):
   elif id==29:island(x,y,row,k)
   elif id==30:loft(x,y,row,k)
   else:room(x,y,row,k)
+ if id in [20,21]:
+  put("scrolls",6 if id==20 else 8,5.5,7.,1.45,2.,true)
+  put("scrolls",7 if id==20 else 9,14.5,7.,1.45,2.,true)
  if id==3:
   # Join the two north-shore returns from rail to rail.
   for joint in [[52.,4.11],[53.,6.11],[64.,6.11],[65.,9.11]]:
@@ -71,12 +74,21 @@ func prepare(id,w,rows):
  if id==5:put("edo",13,32.17,8.64,6.08,7.28)
  if id==24:put("edo",12,32.17,8.64,6.08,7.28)
 
+const BED_STYLE={4:3,17:5,20:2,21:2,22:5,173:4}
 func put(sheet,frame,x,y,w,h,flat=false):
+ # The waking pose includes Youmu's cream quilt. Keep it when she stands up.
+ var waking_bed=map_id==21 and x==10.5 and y==7.
+ if sheet=="rooms" and frame==5 and not waking_bed and (map_id==30 or BED_STYLE.has(map_id)):
+  sheet="beds"
+  frame=(0 if x<15 else 1) if map_id==30 else BED_STYLE[map_id]
  if sheet=="edo" and frame==9:w=.17
  props.append([sheet,frame,Vector2(x,y),w,h,flat])
 
 func draw(art):
  for obj in props:
+  if obj[0]=="sanctuary":
+   art.quad("sanctuary",0,obj[2],obj[3],obj[4],.1)
+   continue
   if not obj[5] and not (obj[0]=="edo" and obj[1]<4):
    art.quad("shadow",0,obj[2]+Vector2(.04,.02),obj[3]*1.07,minf(.91,obj[4]*.42),.51)
   if obj[0]=="edo" and obj[1]==15:
@@ -147,7 +159,16 @@ func room(x,y,row,k):
    # Keep the wall scroll off the armor display.
    if map_id==4 and v==542 and k+width<cells.size() and cells[k+width].has(577.):continue
    if map_id==17 and v==543 and x==14:continue
+   # 511 overlays the middle of 543. Draw one complete bed at the head tile.
+   if map_id!=17 and v==511 and k>=width and cells[k-width].has(543.):continue
    if map_id==10 and v==600:continue
+   elif v in [542,603,604]:
+    var design={17:3,19:1 if x<15 else 2,22:{4:5,8:0,10:4}.get(x,0),23:10 if x<15 else 11}.get(map_id,(map_id+x+3*y)%12)
+    put("scrolls",design,x+.5,y+2.,1.45,2.,true)
+   elif map_id==22 and v==600:
+    put("furnish",12,9.5,y+2.2,3.46,2.71)
+   elif map_id==22 and v==552:
+    put("rooms",2,x+1.,y+3.,2.26,2.55)
    elif map_id==22 and v==526 and x>=11:
     # Three folding screens share the five tiles before the right wall.
     put("rooms",6,11.+(x-10)*5./6.,y+2.,1.72,2.09)
@@ -262,16 +283,74 @@ func mine(x,y,row,k):
  elif top in [500,508]:cleaned[k]=5
  elif top>=512 and top<545:cleaned[k]=39
 
+# Environment-2: the sixth autotile can be on either upper layer.
+# A separate channel preserves the terrain under cascades, bridges and trees.
+func island_flow(row):
+ for layer in [2,1,0]:
+  var t=int(row[layer])
+  if t>=288 and t<336:
+   var lane=2 if t in [304,322,328] else (3 if t in [312,324,326] else 1)
+   if t in [330,322,324]:return lane+(8 if row.has(492.) else 4)
+   if t in [326,328,332]:return lane+16
+   return lane
+ return 0
+
+func island_pixel(k,kind):
+ if k==preload("res://scripts/passages.gd").SOUTH_LANDING:return Color8(1,0,0)
+ var row=cells[k]
+ var base=int(row[0])
+ var flow=island_flow(row)
+ # Reserve distinct region values for climbable overlays, including
+ # ladder sections over the void where there is no cliff underneath.
+ for tile in row:
+  var rung=[389,397,405].find(int(tile))
+  if rung>=0:flow=60+rung
+ if base in [445,453,461]:flow=63
+ elif base in [446,454,462]:flow=64
+ if flow==0 and k+width<cells.size():
+  var below=island_flow(cells[k+width])
+  if below>=5 and below<=7:flow=below+28
+ if row.has(478.) or row.has(486.):kind=65
+ elif base>=48 and base<96:kind=63
+ elif base in [439,447,445,446] or (base>=448 and base<=490):
+  kind=43 if base in [450,480,484] else 44
+ elif base>=416 and base<=444:kind=43
+ elif base==0 or base==388 or base==863:
+  kind=73
+  for upper in row.slice(1):
+   if upper>=448 and upper<=490:
+    base=int(upper)
+    kind=44
+    break
+   if upper>=416 and upper<=444:
+    base=int(upper)
+    kind=43
+    break
+ elif base>=638 and base<=702:kind=1
+ elif base>=144 and base<192:kind=44 if row.has(482.) else 58
+ elif base==384:
+  if kind in [0,45,73]:kind=1
+ if flow>=5 and flow<=7 or (flow>32 and flow<60):kind=44
+ return Color8(kind,flow,clampi(base-384,0,255))
+
 func island(x,y,row,k):
  var a=int(row[0])
+ if a==388 or row==[0.,0.,0.]:cleaned[k]=73
+ elif a>=448 and a<=495:cleaned[k]=44
+ elif a>=416 and a<=447:cleaned[k]=43
+ elif a==384:cleaned[k]=1
  var top=int(row[2] if row[2] else (row[1] if row[1] else a))
+ if row.has(478.) or row.has(486.):
+  cleaned[k]=65
+  return
+ if island_flow(row):cleaned[k]=45
  if a>=48 and a<96:
   if top in [478,486]:cleaned[k]=65
   else:cleaned[k]=63
   return
  if a>=448 and a<=484 and top in [393,394,402,410,415]:
   cleaned[k]=44
-  if top==402:put("flora",5,x+.52,y+1.28,1.26,1.47)
+  if top==402 and a in [450,480,484]:put("flora",5,x+.52,y+.96,1.05,1.17)
   return
  if top in [398,399,406,407,415,770,400,401,408,409] and (a in [384,387] or a>=416 and a<448 or a>=638 and a<=702):
   cleaned[k]=1
@@ -281,17 +360,18 @@ func island(x,y,row,k):
   return
  if 595. in row and not 592. in row:
   put("depths",14,x+1.5,y+4.92,3.65,4.96,true)
- if 560. in row:put("depths",14,x+3.45,y+4.98,6.94,5.05,true)
+ # Both wide facades have the original threshold (tile 625) four cells east.
+ if 560. in row:put("depths",14,x+4.5,y+4.98,6.94,5.05,true)
  if 509. in row:
   put("goods",3,x+.5,y+1.,1.05,1.38)
   cleaned[k]=1
  elif top>=848 and top<=926 and x>=45 and x<=51 and y>=5 and y<=14:
-  if top==848:put("depths",15,48.5,14.72,7.3,9.6,true)
+  if top==848:put("sanctuary",0,48.5,14.72,7.3,8.57,true)
   cleaned[k]=42 if y<12 else 1
  elif top in [736,737,738,744,745,746,752,753,754,760,761,762]:
-  if top==736:put("trees",posmod(x+y,4),x+1.5,y+4.1,3.1,4.)
+  if top==761:put("trees",posmod(x+y,4),x+.5,y+.97,3.1,4.)
   if a==384:cleaned[k]=1
-  elif a==388:cleaned[k]=42
+  elif a==388:cleaned[k]=73
   else:cleaned[k]=1
  elif top>=638 and top<=702:
   if top in [683,665,666,670,678,681,687]:put("trees",posmod(x+y,4),x+.5,y+2.,3.93,4.79)
@@ -322,40 +402,43 @@ func island(x,y,row,k):
   if top==773:put("edo",14,x+1.5,y+4.,3.35,4.)
   cleaned[k]=42 if a==388 else 1
 
+# Map 030 uses a separate tileset. Restore the supporting surface first,
+# even where a multi-cell prop, a wall cap or a doorway occupies layer two.
+const LOFT_ITEMS={
+ 704:[0,1.5,2.98,3.45,3.15],846:[1,1.,2.12,2.89,2.43],
+ 843:[2,1.,2.13,2.36,2.35],497:[3,.5,1.05,1.36,1.22],
+ 591:[4,.5,2.04,1.44,1.93],590:[5,.5,2.04,1.32,1.95],
+ 564:[6,.5,2.03,1.58,1.93],390:[7,.5,2.03,1.69,2.03],
+ 754:[8,1.,3.02,2.77,3.05],752:[9,1.,3.02,2.46,3.07],
+ 475:[10,.5,1.96,1.88,1.87],778:[11,.5,1.39,1.31,1.52],
+ 792:[13,1.5,3.03,3.47,3.36],777:[14,.5,2.45,1.47,2.24],
+ 438:[15,1.,2.13,2.19,2.25]}
 func loft(x,y,row,k):
  var a=int(row[0])
  var b=int(row[1])
- if b in [436,437,444,445]:
-  cleaned[k]=48
-  if b==436:put("wares",5,x+1.,y+2.,2.7,2.21)
- elif b in [530,531,538,539]:
-  cleaned[k]=21 if a>=698 else 48
-  if b==530:put("rooms",12,x+1.,y+2.,2.,1.88)
- elif b in [704,705,706,712,713,714,720,721,722,728,729] and a==681:
-  cleaned[k]=47
-  if b==712:put("wares",15,x+1.5,y+3.,3.1,3.46)
- elif not b and a in [672,681]:cleaned[k]=47
- elif not b and a>=704 and a<=725:cleaned[k]=48
- elif not b and a in [690,691,698,699]:cleaned[k]=20 if a<698 else 21
- elif b in [843,844,851,852,846,847,854,855]:
-  cleaned[k]=47
-  if b==843 or b==846:put("wares",8,x+1.,y+2.,2.51,2.42)
- elif b in [760,761,762,763,752,753,754,755,768,769,770,771]:
-  cleaned[k]=47 if a==681 else (21 if a>=698 else 20)
-  if b in [752,754]:put("wares",6,x+1.,y+3.,2.96,3.1)
- elif b in [792,793,794,800,801,802,808,809,810]:
-  cleaned[k]=48
-  if b==792:put("rooms",10,x+1.5,y+3.,3.1,3.05)
- elif b in [795,796,797,803,804,805,811,812,813]:cleaned[k]=59
- elif b in [590,598]:
-  cleaned[k]=47
-  if b==590:put("wares",3,x+.5,y+2.,1.23,1.68)
+ if a in [690,691,778] or (a==717 and y==18):cleaned[k]=20
+ elif a in [698,699,786] or (a==725 and y==19):cleaned[k]=21
+ elif a in [672,681]:cleaned[k]=47
+ elif a in [707,708,709,715,716,717,723,724,725]:cleaned[k]=48
+ if b in [795,796,797,803,804,805,811,812,813]:cleaned[k]=59
+ if b==436:put("rooms",6,x+1.,y+2.,2.26,2.14)
+ if b==530:put("rooms",2,x+1.,y+2.,2.34,2.14)
+ if b==678:put("rooms",0,x+.5,y+2.,1.49,2.24,true)
+ if b==776:put("rooms",4,x+.5,y+2.,1.27,2.15)
+ if b==743:put("rooms",5,x+.5,y+3.,1.46,3.11)
+ if b==728:put("rooms",12,x+1.,y+2.24,2.,2.37)
+ if b==463:put("rooms",14,x+.5,y+2.,1.44,1.65)
+ if b==418:put("rooms",9,x+.5,y+1.,1.12,1.1)
+ var anchor=a if a==778 else b
+ if LOFT_ITEMS.has(anchor):
+  var rec=LOFT_ITEMS[anchor]
+  put("furnish",rec[0],x+rec[1],y+rec[2],rec[3],rec[4],anchor in [778,475])
 
 # Keep the event's frame as the source of the shop category.
 var sign_sheet
 func attach_sign(sprite,font):
  if sign_sheet==null:
-  var src=Image.load_from_file("res://art/field/edo.png")
+  var src=preload("res://scripts/hd_image.gd").art("res://art/field/edo.png")
   var board=src.get_region(Rect2i(952,4,301,302))
   board.convert(Image.FORMAT_RGBA8)
   board.resize(160,160,Image.INTERPOLATE_LANCZOS)
@@ -419,6 +502,7 @@ func refresh_road(sprite,label):
  label.position=Vector3(0,-.10,.55) if sprite.billboard==BaseMaterial3D.BILLBOARD_DISABLED else Vector3(0,.69,.28)
 
 const EVENTS=["c174-Chest01.png","c175-Chest02.png","c176-Chest03.png","c179-Switch02.png","c274-Door05.png","c隙间门.png","c牌子.png","c食物1-小.png"]
+var ruin_events=preload("res://scripts/ruin_events.gd").new()
 var sheets={}
 var event_sources={}
 func event_texture(name):
@@ -426,7 +510,7 @@ func event_texture(name):
  var idx=EVENTS.find(name)
  var file="mechanisms" if idx<=3 else "extras"
  if not event_sources.has(file):
-  var src=Image.load_from_file("res://art/field/"+file+".png")
+  var src=preload("res://scripts/hd_image.gd").art("res://art/field/"+file+".png")
   src.convert(Image.FORMAT_RGBA8)
   event_sources[file]=src
  var source=event_sources[file]
@@ -472,7 +556,20 @@ func event_texture(name):
  return texture
 # Static events and cutscene replacements share the same visual anchor.
 func stage_actor(g,node,id,file):
+ if ruin_events.handles(map_id,file):
+  ruin_events.stage(node,file)
+  return
  var sprite=node.get_child(1)
+ if map_id==52 and id.begins_with("052/2/"):
+  # Keep the tip of the hat inside the screen until the costume change.
+  sprite.position.z=.22 if file=="c衣玖-哥斯拉.png" else 0.
+ if map_id==45 and file=="c天子.png" and id.get_slice("/",1) in ["7","13"]:
+  # The stage is centred on the seam between the two middle cells.
+  sprite.position.x=-.5
+  node.get_child(0).position.x=-.5
+ if map_id==45 and file in g.field_art.people.PLAZA_SPRITES:
+  g.field_art.frontier.spectators(g,node,id,file)
+  return
  # All HD town entrances are drawn directly in the facade. Keep the
  # event sprite for timing and interaction, including alternate event pages.
  if map_id in [3,5,24] and file in ["c古代素材事件图 (3).png","c古代素材事件图.png"]:
@@ -515,7 +612,7 @@ func effect_sheet(name):
  var frame=[Vector2i(192,192),Vector2i(128,256),Vector2i(440,440),Vector2i(128,128),Vector2i(96,78)][idx]
  var atlas=Image.create(frame.x*4,frame.y*4,false,Image.FORMAT_RGBA8)
  if not event_sources.has("fx70"):
-  var src=Image.load_from_file("res://art/field/fx70.png")
+  var src=preload("res://scripts/hd_image.gd").art("res://art/field/fx70.png")
   src.convert(Image.FORMAT_RGBA8)
   event_sources.fx70=src
  var source=event_sources.fx70

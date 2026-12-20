@@ -63,7 +63,7 @@ func run():
   g.dialogue.tick(g,5.)
   await photo("farewell76-"+str(line))
   var role=g.track.cast["4"].get_child(1)
-  assert(role.frame=={1:4,43:6,69:7,72:5,73:8,75:5}[line])
+  assert(role.frame=={1:4,43:6,69:5,72:5,73:5,75:5}[line])
   assert(role.texture==g.field_art.people.textures["c辉夜动作1.png"])
   print("Stage ",g.stage," frame ",role.frame," double ",g.track.cast["8"].visible)
   if line>1:assert(not g.track.cast["8"].visible)

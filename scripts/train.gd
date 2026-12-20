@@ -36,11 +36,21 @@ func cycle_leader(g):
  g.effect("cursor_se")
  g.hud.queue_redraw()
 
+# Common event 41 turns the followers without moving them or changing the path.
+func face_leader(g):
+ var row=int(g.player.get_child(1).frame/4)
+ for j in range(1,g.party.size()):
+  var sprite=g.party[j].get_child(1)
+  sprite.frame=row*4
+  if j<trail.size():trail[j][1]=row
+
 func reset(g):
  trail=[]
  for unit in g.party:
   unit.position=g.at(g.cell)
   unit.set_meta("walk_phase",0.)
+  unit.set_meta("deployed",false)
+  unit.get_child(1).offset.x=0.
   trail.append([g.cell,int(unit.get_child(1).frame/4),0])
  visibility(g)
  for unit in g.party:door_mask(g,unit)
@@ -62,19 +72,43 @@ func door_mask(g,unit):
 func visibility(g):
  sync_leader(g)
  var hidden=g.combat.state.get("flags",{}).get("20",0)==1
- var occupied={}
- if g.player.visible:occupied[g.cell]=true
  for j in range(1,g.party.size()):
+  var unit=g.party[j]
   var graphic=g.combat.state.get("actor_graphics",{}).get(str(j+1),["default"])
-  var k=trail[j][0]
-  g.party[j].visible=not hidden and (g.stage!=0 or graphic[0]!="") and not occupied.has(k)
-  if g.party[j].visible:occupied[k]=true
+  # Collapse only on placement. Returning to a footprint is not a teleport.
+  if trail[j][0]!=trail[j-1][0]:unit.set_meta("deployed",true)
+  unit.visible=not hidden and (g.stage!=0 or graphic[0]!="") and unit.get_meta("deployed",false)
+
+func separate(g):
+ # Keep real feet, collisions and trail intact. Fan the billboards at crossings.
+ for i in g.party.size():
+  var unit=g.party[i]
+  var sprite=unit.get_child(1)
+  var overlap=0.
+  for j in i:
+   if g.party[j].visible:
+    overlap=maxf(overlap,1.-smoothstep(.04,.91,unit.position.distance_to(g.party[j].position)))
+  sprite.offset.x=(.34 if i%2 else -.34)*overlap/sprite.pixel_size
+  sprite.render_priority=-i
 
 # Script 148 queues successful movements, including those made while hidden.
-func step(g,dest,row,jump=0):
+func step(g,dest,row,jump=0,exploring=false):
  if trail.size()!=g.party.size() or trail[0][0]!=g.cell:reset(g)
- trail.push_front([dest,row,jump])
- trail.pop_back()
+ # In free movement keep the intervening footprint on vertical runs.
+ # Saving it with the follower preserves turns on load. Scripted moves
+ # retain the original single-step timings and three-element records.
+ var next=[[dest,row,jump]]
+ for i in range(1,trail.size()):
+  var ahead=trail[i-1].slice(0,3)
+  var old=trail[i]
+  var span=int(ahead[0])-int(old[0])
+  if exploring and old.size()>3:
+   next.append(old[3].slice(0,3)+[ahead])
+  elif exploring and absi(span)==int(g.m.w) and int(next[i-1][0])-int(ahead[0])==span:
+   next.append(old.slice(0,3)+[ahead])
+  else:
+   next.append(ahead)
+ trail=next
  g.cell=dest
 
 func tick(g,dt):
@@ -101,6 +135,8 @@ func tick(g,dt):
    unit.set_meta("walk_phase",fposmod(phase,4.))
    g.field_art.people.walk.apply(sprite,int(sprite.frame/4),-1. if phase==neutral else phase)
 
+ separate(g)
+
 func restore(g,rows):
  reset(g)
  if rows.size()!=g.party.size() or rows[0][0]!=g.cell:return
@@ -112,3 +148,4 @@ func restore(g,rows):
   g.party[j].position=g.at(rows[j][0])
   door_mask(g,g.party[j])
   g.party[j].get_child(1).frame=int(rows[j][1])*4
+ separate(g)

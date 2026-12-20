@@ -60,7 +60,14 @@ func run():
     assert(colors[1].g>colors[2].g and colors[3].r>colors[2].r and colors[0].v<colors[1].v)
     print("Recovery atlas OK")
     continue
-   var ref=g.source_image(n)
+   if n=="c八云紫.png":
+    assert(texture==g.field_art.people.sheet(n) and im.get_used_rect().has_area())
+    # Validate the original in classic mode separately from the walking override.
+    var hd=g.hd
+    g.hd={}
+    im=g.tex(n).get_image()
+    g.hd=hd
+   var ref=Image.load_from_file("res://assets/"+n) if n=="c八云紫.png" else g.source_image(n)
    assert(im.get_size()==ref.get_size(),n)
    assert(hash(im.get_data())==hash(ref.get_data()),n)
    if catalog=="foe_names":assert(g.combat.mask_for(texture).get_image().get_size()==im.get_size())

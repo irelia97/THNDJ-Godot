@@ -16,10 +16,10 @@ func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
  hide()
 
-func begin():
+func begin(image=null):
  var viewport=get_viewport()
  if viewport.get_visible_rect().size!=SIZE:return
- var image=viewport.get_texture().get_image()
+ if image==null:image=viewport.get_texture().get_image()
  if image==null or image.is_empty():return
  frame=ImageTexture.create_from_image(image)
  elapsed=0.

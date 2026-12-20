@@ -8,54 +8,94 @@ const ENTRIES=[
  ["Youmu Konpaku","修行的庭师","室江镇","9bdace","在幻想乡毁灭事件发生之后，无能幸免的魂魄妖梦转世在了普通的剑道世家，由于祖父的去世以及推荐来到了室江镇白玉楼剑道馆进行剑道的学习，本身个性善良，比较容易逆来顺受，但是握起竹刀的时候似乎还是会多多少少有些叛逆，希望用自己的剑去守护的心意不会因为转世而消退，在经历了白玉楼袭击事件之后幻想乡的记忆得到了复苏，虽然灵能力还达不到曾经的水准，何时才能重新唤回白楼和楼观，找回自己的半灵成为曾经那个一剑逍遥的庭师大概会成为妖梦今后努力的目标，当然，现在的她应该也还会带好室江镇白玉楼的大家，让那些手握竹刀的少女们体会到剑道的乐趣吧。"],
  ["Saigyouji Yuyuko","","室江镇","ffa8c9","在幻想乡毁灭事件发生之时，为了不使本已是灵体化的自身在动荡中彻底消亡，西行寺幽幽子借助了西行妖最后的力量进行了强制转世得以逃过一劫。转世之后的幽幽子失去了过去的记忆，化名为五十岚十兵卫在室江镇以剑道馆的馆长身份指引着剑道门徒们的修练，虽然悉心对妖梦关照，但无奈妖梦不能理解那份苦心。之后在白玉楼遇袭事件中，幽幽子被不明人士拉拢，强硬拒绝后遇害，在妖梦的诚挚呼唤以及八云紫的手段下，得以以灵魂的身份重新成为幻想乡的亡灵小姐。个性认真，暗暗关心着妖梦的一举一动，不过贪吃的毛病似乎在转世之后也没有得到根本性的转变。"]
 ]
-var sheets={}
-func portrait(i):
- var key="gallery_portraits" if i<3 else "gallery_dojo"
- if not sheets.has(key):
-  var image=Image.load_from_file("res://art/"+key+".png")
-  image.generate_mipmaps()
-  sheets[key]=ImageTexture.create_from_image(image)
- var tex=sheets[key]
- var width=tex.get_width()/(3. if i<3 else 2.)
- return [tex,Rect2((i if i<3 else i-3)*width+3,1,width-6,tex.get_height()-2)]
+var portraits={}
+func portrait(_g,id):
+ if not portraits.has(id):
+  var panel
+  if id=="005":
+   panel=preload("res://scripts/hd_image.gd").art("res://art/gallery_yuyuko.png")
+  else:
+   var dojo=id=="004"
+   var sheet=preload("res://scripts/hd_image.gd").art("res://art/gallery_dojo.png" if dojo else "res://art/gallery_portraits.png")
+   var width=sheet.get_width()/(2 if dojo else 3)
+   var column=0 if dojo else int(id)-1
+   panel=sheet.get_region(Rect2i(column*width+2,0,width-4,sheet.get_height()))
+  panel.generate_mipmaps()
+  var tex=ImageTexture.create_from_image(panel)
+  portraits[id]=[tex,Rect2(Vector2.ZERO,tex.get_size())]
+ return portraits[id]
+
+# Script 218 enumerates 001..075, including cards not yet installed.
+const TOTAL=75
+func slot(index):
+ return "%03d"%(index+1)
+
+func unlocked(g,index):
+ var id=slot(index)
+ return g.gallery.has(id) and int(g.combat.state.get("gallery",{}).get(id,0))>0
+
+func move(g,k,step):
+ if not g.gallery_full:
+  g.page=g.sys.book_move(g.page,k,step,TOTAL)
+ elif step:
+  for offset in range(1,TOTAL+1):
+   var candidate=posmod(g.page+offset*step,TOTAL)
+   if unlocked(g,candidate):
+    g.page=candidate
+    break
+
+func draw_list(h,g):
+ var count=0
+ for n in TOTAL:
+  if unlocked(g,n):count+=1
+ h.txt(52,69,"角色图鉴",38,h.PAPER,h.serif)
+ h.draw_string(h.font,Vector2(808,61),"已收录    %02d   /   %02d"%[count,TOTAL],2,404,18,h.DIM)
+ h.rule(56,84,1156)
+ var first=int(g.page/g.sys.BOOK_PAGE_SIZE)*g.sys.BOOK_PAGE_SIZE
+ for n in range(first,mini(TOTAL,first+g.sys.BOOK_PAGE_SIZE)):
+  var x=32+219*(n%2)
+  var y=113+51*int((n-first)/2)
+  var on=n==g.page
+  var known=unlocked(g,n)
+  if on:h.skin.ribbon(x,y,216,45,Color("644460"),true)
+  else:h.box(x+13,y+45,190,1,Color("7583a349"))
+  h.txt(x+15,y+29,slot(n),15,h.GOLD if on else h.DIM)
+  h.moon.fit(g.gallery[slot(n)][0] if known else "？？？",x+55,y+30,150,17,h.PAPER if known else h.DIM)
+ h.rule(56,649,1156)
+ h.txt(55,690,"方向键  选择角色      Q/R  翻页      ENTER  放大已收录角色      ESC  返回",18,h.DIM)
+ h.txt(1090,690,"%d / %d"%[g.page+1,TOTAL],18,h.DIM)
 
 func draw(h):
  var g=h.g
  var state=g.combat.state
- var keys=state.gallery.keys()
- keys.sort()
- var id=keys[g.page]
- var i=int(id)-1
+ var id=slot(g.page)
+ var i=g.page
+ var full=g.gallery_full and unlocked(g,i)
+ h.box(0,0,1280,720,Color("0b1025"))
+ if not full:draw_list(h,g)
+ if not unlocked(g,i):
+  h.skin.moon(855,325,80)
+  h.draw_string(h.serif,Vector2(483,475),"？？？",1,734,34,h.DIM)
+  return
+ if i>=ENTRIES.size():
+  var panel=Rect2(160,0,960,720) if full else Rect2(485,92,728,546)
+  h.draw_texture_rect(g.tex(g.gallery[id][1]),panel,false)
+  return
  var info=ENTRIES[i]
  var accent=Color(info[3])
- var art=portrait(i)
- var full=g.gallery_full
+ var art=portrait(g,id)
  var opened=i>=3 or state.get("gallery_mod",{}).get(id)==id+"_1"
- h.box(0,0,1280,720,Color("0b1025"))
- h.skin.glow(486,341,628,Color(accent,.6))
- h.skin.drift(10,0,1260,718,84)
- var x=55 if full else 327
- var rect=Rect2(x,41,526,634) if full else Rect2(x,107,427,514)
+ h.skin.glow(676,341,395,Color(accent,.6))
+ h.skin.drift(475,0,790,718,54)
+ var x=55 if full else 485
+ var rect=Rect2(x,41,526,634) if full else Rect2(x,160,335,404)
  h.draw_rect(rect.grow(5),Color("16182c"))
  h.draw_rect(rect.grow(5),Color(accent,.55),false,1.5)
  h.draw_texture_rect_region(art[0],rect,art[1])
  h.draw_rect(rect.grow(1),h.GOLD,false,1.5)
  for corner in [rect.position,rect.end,Vector2(rect.end.x,rect.position.y),Vector2(rect.position.x,rect.end.y)]:
   h.skin.star(corner.x,corner.y,8,h.GOLD)
- if not full:
-  h.txt(52,69,"角色图鉴",38,h.PAPER,h.serif)
-  h.draw_string(h.font,Vector2(808,61),"已收录    %02d   /   %02d"%[keys.size(),g.gallery.size()],2,404,18,h.DIM)
-  h.rule(56,84,1156)
-  for j in keys.size():
-   var y=147+93*j
-   var on=j==g.page
-   if on:h.skin.ribbon(31,y-6,264,69,accent.darkened(.56),true)
-   else:h.box(58,y+70,204,1,Color("7583a349"))
-   h.txt(61,y+34,keys[j],16,h.GOLD if on else h.DIM)
-   h.txt(110,y+36,g.gallery[keys[j]][0],22,h.PAPER if on else Color("c5c9de"))
-  h.rule(56,649,1156)
-  h.txt(55,690,"↑ ↓  选择角色        ENTER  放大查看        ESC  返回",18,h.DIM)
- var left=631 if full else 801
+ var left=631 if full else 850
  var width=1212-left
  var top=92 if full else 136
  h.txt(left,top,info[0],17,accent)
@@ -64,7 +104,7 @@ func draw(h):
  h.rule(left,top+114,width)
  h.skin.star(left+width,top+114,6,h.GOLD)
  if opened:
-  h.draw_multiline_string(h.font,Vector2(left,top+151),info[4],0,width,21 if full else 17,-1,h.PAPER,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
+  h.draw_multiline_string(h.font,Vector2(left,top+151),info[4],0,width,21 if full else 16,-1,h.PAPER,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
  else:
   h.skin.butterfly(left+width*.5,top+207,26,-.25)
   h.draw_string(h.serif,Vector2(left,top+272),"暂 无 资 料",1,width,24,h.DIM)
@@ -72,26 +112,3 @@ func draw(h):
  h.txt(left,top+477,"发现地点",17,h.DIM)
  h.txt(left+112,top+477,info[2],19,h.PAPER)
  if full:h.txt(left,664,"↑ ↓  切换角色        ESC  返回列表",18,h.DIM)
-
-const STANDING=["p妹红出场立体绘.png","p辉夜登场立体绘.png","p八云紫立体绘.png","p妖梦立体绘.png","p幽幽子立体绘.png"]
-const ACTORS=["profile_藤原 妹红.png","profile_蓬莱山 辉夜.png","","profile_魂魄 妖梦.png"]
-var frames={}
-func texture(file):
- if not file is String or file=="":return null
- var index=STANDING.find(file)
- if index<0:index=ACTORS.find(file)
- if index<0:return null
- var key=STANDING[index]
- if frames.has(key):return frames[key]
- var tile
- if index==4:
-  tile=Image.load_from_file("res://art/master.png")
- else:
-  if not sheets.has("standing"):sheets["standing"]=Image.load_from_file("res://art/standing.png")
-  var source=sheets["standing"]
-  var edges=[35,454,879,1315,1725]
-  tile=source.get_region(Rect2i(edges[index],0,edges[index+1]-edges[index],source.get_height()))
- tile.fix_alpha_edges()
- tile.generate_mipmaps()
- frames[key]=ImageTexture.create_from_image(tile)
- return frames[key]

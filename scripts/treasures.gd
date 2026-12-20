@@ -25,11 +25,11 @@ func burst(h,p,c,age,r):
  if age<0. or age>=16.:return
  var k=age/16.
  h.skin.glow(p.x,p.y,r*(.66+k),Color(c,2.*(1.-k)))
- h.skin.star(p.x,p.y,r*.49*(1.-k),Color(1,.99,.84,1.-k))
+ h.draw_arc(p,r*(.13+.69*k),0.,TAU,40,Color(c,1.-k),.4+4.*(1.-k),true)
  for j in 18:
   var d=Vector2.from_angle(j*2.4)
   var q=p+d*r*(.44+.59*fposmod(j*.71,1.))*k*(2.-k)
-  h.skin.star(q.x,q.y,(3.+j%5)*(1.-k),Color(c.lerp(Color.WHITE,.42),1.-k))
+  h.draw_line(q,q+d*(4.+j%9)*(1.-k),Color(c.lerp(Color.WHITE,.42),1.-k),2.,true)
 
 func perform(b,h,f,home,height):
  var t=b.elapsed*40.-f.start
@@ -69,6 +69,28 @@ func perform(b,h,f,home,height):
    if t>=16.:
     detached(b,h,f.actor,home-Vector2(0,lift),height,true)
     return
+ if int(f.actor.id)==4:
+  if f.id in [23,25,27,29]:
+   var path=b.lights.review.path_rig
+   var span=f.end-f.start
+   var lead=first*.47
+   var contact=3 if f.id in [25,29] else 1 if f.id==23 else 6
+   var phase=path.sample(4,[[0,0],[lead,4,lead],[first-3.,contact,minf(12.,first-3.-lead)],[span-.1,0,minf(10.,span-last)]],t)
+   path.draw(b,h,4,phase,home-Vector2(0,lift),height,dip*(1.-settle))
+   return
+  var index=16 if t<first*.3 else 17
+  match f.id:
+   22:index=16 if t<first else 23
+   23:index=18 if effort>.48 else (17 if t>=first*.3 else 4)
+   25:index=17 if release<.6 else 18
+   27:index=4 if t<first*.5 else 21
+   29:index=4 if t<12. else 5
+   31:index=6 if t<10. else 20
+  if settle>.82 and f.id!=22:index=0
+  h.draw_set_transform(home-Vector2(0,lift),dip*(1.-settle),Vector2.ONE)
+  b.drawings.draw(h,4,index,Vector2.ZERO,height)
+  h.draw_set_transform_matrix(Transform2D.IDENTITY)
+  return
  var region=b.gesture(f.actor,1)
  var size=region.size*(height/b.pose_reference(f.actor,true))
  var box=Rect2(-size*Vector2(.62,1.),size)
@@ -132,9 +154,9 @@ func exchange(h,p,t,hit,power):
   if u>0. and u<1.:
    var q=p.lerp(orb,u)+Vector2(sin(i*2.4)*(14.+25.*sin(PI*u)),cos(i)*24.)*(1.-u)
    gem(h,q,3.+i%4,Color("ff3556"),sin(PI*u))
-  var v=(t/hit-.61-i*.005)/.36
+  var v=(t/hit-.55-i*.003)/.31
   if v>0. and v<1.:
-   var q=orb+Vector2(sin(i*2.4)*42.*sin(v*2.3),136.*v*v-21.*sin(PI*v))
+   var q=orb+Vector2(sin(i*2.4)*42.*sin(v*PI),87.*v*v-21.*sin(PI*v))
    gem(h,q,3.+i%4,Color("469eff"),sin(PI*v))
  h.skin.glow(orb.x,orb.y,74.,Color(color,energy))
  gem(h,orb,18.*energy,color,energy)
@@ -214,50 +236,28 @@ func bowl(b,h,f,t,power):
  var age=t-f.hits[0]
  var foot=b.body_foot(f.targets[0])
  var hit=0 in f.contacts[0]
- var first=f.points[0][0].y-12.
- var floor_y=foot.y-29.
+ var target=foot-Vector2(0,b.body_height(f.targets[0])*.55)
  var fall=clampf((age+15.)/15.,0.,1.)
- var down=clampf(age/9.,0.,1.)
- var y=lerpf(maxf(54.,first-218.),first,fall*fall)
- y=lerpf(y,floor_y,down*down)-6.*sin(PI*clampf((age-9.)/5.,0.,1.))
- var x=foot.x+(97.*smoothstep(-6.,10.,age) if hit else -133.*fall)
- var pos=Vector2(x,y)
- var flip=PI*smoothstep(0.,1.,down)
- var alpha=smoothstep(0.,6.,t)*(1.-smoothstep(13.,18.,age))
- h.draw_set_transform(Vector2(x,foot.y),0.,Vector2(1.,.22))
- h.draw_circle(Vector2.ZERO,66.,Color(.13,.04,.09,.61*alpha))
+ var pos=target-Vector2(0,288.*(1.-fall*fall))
+ var alpha=smoothstep(-17.,-12.,age)*(1.-smoothstep(0.,6.,age))
+ var rock=h.g.tex("earth_boulder.png")
+ h.draw_set_transform(foot,0.,Vector2(1.,.22))
+ h.draw_circle(Vector2.ZERO,32.+fall*32.,Color(.13,.04,.09,.61*alpha))
+ h.draw_set_transform(pos,.42*(fall-1.),Vector2.ONE)
+ h.draw_texture_rect(rock,Rect2(-76,-74,152,148),false,Color(Color.WHITE,alpha))
  h.draw_set_transform_matrix(Transform2D.IDENTITY)
- if age<0.:
-  for i in 8:
-   var q=pos+Vector2(i*16.-56.,-10.)
-   h.draw_line(q,q-Vector2(0,fall*(64.+i%3*14.)),Color(1,.83,.38,fall*.45),4.,true)
- h.skin.glow(pos.x,pos.y,100.,Color(1,.66,.2,alpha))
- h.draw_set_transform(pos,flip,Vector2.ONE)
- for i in 37:
-  var u=i/36.
-  var radius=sqrt(1.-u*u)*67.
-  h.draw_line(Vector2(-radius,-9.+u*42.),Vector2(radius,-9.+u*42.),Color(Color("797285").lerp(Color("30253f"),u),alpha),2.)
- for i in 3:
-  var w=[68.,64.,57.][i]
-  var tilt=cos(flip)
-  if tilt<=0.:
-   if i==0:
-    h.draw_set_transform(pos+Vector2(0,-10.).rotated(flip),flip,Vector2(1.,.28*absf(tilt)+.001))
-    h.draw_arc(Vector2.ZERO,67.,PI,TAU,44,Color(1,.76,.39,alpha),4.,true)
-   continue
-  h.draw_set_transform(pos+Vector2(0,-10.).rotated(flip),flip,Vector2(1.,.28*tilt))
-  h.draw_circle(Vector2.ZERO,w,Color(Color(["372a41","e4b779","272237"][i]),alpha),true,-1,true)
- h.draw_set_transform(pos,flip,Vector2.ONE)
- for j in [-1,0,1]:
-  var petal=PackedVector2Array([Vector2(0,28),Vector2(j*9-5,19),Vector2(j*16,11+abs(j)*4),Vector2(j*9+5,19)])
-  h.draw_colored_polygon(petal,Color(1,.83,.48,alpha))
- h.draw_set_transform_matrix(Transform2D.IDENTITY)
- if hit:burst(h,f.points[0][0],Color("ffcf70"),age,98.)
- if age>=9.:
-  var u=(age-9.)/10.
-  for i in 16:
-   var q=Vector2(x,foot.y)+Vector2((i%2*2-1)*(38.+i*4.)*u,-12.*u*(i%3))
-   h.draw_circle(q,(7.+i%5)*u,Color(.9,.75,.56,(1.-u)*.48))
+ if age<0. or age>=18.:return
+ if hit:burst(h,target,Color("ffcf70"),age,86.)
+ var fade=1.-smoothstep(7.,18.,age)
+ for i in 15:
+  var v=Vector2((i%2*2-1)*(2.+i*.43),-4.-i%5*1.8)
+  var point=target+v*age+Vector2(0,age*age*.62)
+  point.y=minf(foot.y-4.,point.y)
+  var r=5.+i%6*1.8
+  h.draw_set_transform(point,i+age*.25,Vector2.ONE)
+  h.draw_texture_rect(rock,Rect2(-r,-r,r*2.,r*2.),false,Color(Color.WHITE,fade))
+  h.draw_set_transform_matrix(Transform2D.IDENTITY)
+  h.draw_circle(foot+Vector2(v.x*age,-age*(i%3)),age+4.,Color(.84,.68,.48,fade*.15))
 
 func mantle(b,h,home,t,hit,power,front):
  var wrap=smoothstep(hit-45.,hit-8.,t)
@@ -270,7 +270,7 @@ func mantle(b,h,home,t,hit,power,front):
    var edge=side*(37.-15.*wrap)
    if not front:
     h.draw_colored_polygon(PackedVector2Array([Vector2(0,-5),Vector2(edge,0),Vector2(hem,28),Vector2(hem*.83,26),Vector2(hem*1.17,49),Vector2(hem*.56,43),Vector2(hem*.44,53),Vector2(0,44)]),Color(Color("902332"),opacity))
-   if front==(wrap>.88):
+   if not front:
     var trim=Vector2(hem*.81,42)
     var lapel=PackedVector2Array([Vector2(0,7),Vector2(edge,-4),Vector2(hem,36),trim,Vector2(edge*.75,15),Vector2(0,12)])
     h.draw_colored_polygon(lapel,Color(Color("d64121"),opacity))
@@ -279,7 +279,7 @@ func mantle(b,h,home,t,hit,power,front):
      var q=Vector2(side*i*absf(edge)/9.,7.-i*1.22+sin(i*1.7))
      h.draw_circle(q,5.-i*.18,Color(1,.84,.57,opacity),true,-1,true)
      h.draw_circle(q-Vector2(0,1),3.,Color(1,.98,.84,opacity),true,-1,true)
-  if front==(wrap>.88):gem(h,Vector2(0,9),4.,Color("ff4622"),opacity)
+  if not front:gem(h,Vector2(0,9),4.,Color("ff4622"),opacity)
   h.draw_set_transform_matrix(Transform2D.IDENTITY)
  power*=1.-.93*wrap
  b.lights.eruption.prepare()
@@ -311,6 +311,7 @@ func swallow(b,h,actor,p,home,t,hit,power):
  var u=clampf((t-9.)/(hit-9.),0.,1.)
  var r=b.gesture(actor,1)
  var tip=home+(Vector2(97,149)-r.size*Vector2(.62,1.)+b.twig_tip((b.elapsed-maxf(0.,t-9.)/40.)*3.8)).rotated(-.09*sin(PI*minf(t,9.)/hit))*b.body_height(actor)/430.
+ if int(actor.id)==4:tip=home+Vector2(-.23,-.86)*b.body_height(actor)
  var q=flight(p,home,u,tip)
  for side in [-1,1]:
   var path=[]
@@ -399,7 +400,32 @@ func converge(h,home,t,hit):
    gem(h,path[-1],7.,Color(COLORS[i]),sin(PI*u))
  burst(h,pos,Color("fff1a9"),t-hit,70.)
 
+# Split the orbit across the caster plane. The moons move behind her on the far arc.
+func lunar_orbit(h,center,t,fade,front):
+ var a=smoothstep(16.,34.,t)*fade
+ if a<=.001:return
+ var radius=76.*(.48+.52*a)
+ var gold=Color("fff2bc")
+ h.draw_set_transform(center,-.26,Vector2.ONE)
+ var start=0. if front else PI
+ for width in [8.,3.,1.]:
+  h.draw_arc(Vector2.ZERO,radius,start,start+PI,56,Color(gold,a*.55/width),width,true)
+ for i in 7:
+  var angle=TAU*i/7.+t*.045
+  if (sin(angle)>=0.)!=front:continue
+  var q=Vector2.from_angle(angle)*radius
+  h.skin.glow(q.x,q.y,31.,Color(gold,a*.5))
+  for k in 22:
+   var y=k-10.5
+   var dx=sqrt(121.-y*y)
+   var phase=cos(TAU*i/7.)
+   var side=1. if i<4 else -1.
+   h.draw_line(q+Vector2(-side*dx,y),q+Vector2(side*dx*phase,y),Color(gold,a),1.18,true)
+ h.draw_set_transform_matrix(Transform2D.IDENTITY)
+
 func celestial(b,h,f,home,t,fade,front):
+ var focus_point=home+Vector2(53.,-102.)*smoothstep(0.,17.,t)*fade-Vector2(0,b.body_height(f.actor)*.53)
+ lunar_orbit(h,focus_point,t,fade,front)
  var center=middle(f)
  var first=f.hits[0]
  var spread=smoothstep(25.,first-6.,t)*fade

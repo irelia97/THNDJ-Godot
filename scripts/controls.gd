@@ -54,13 +54,16 @@ func cancel_down():
 func update_layout():
  if not touch:return
  var size=g.get_window().content_scale_size
- var current=g.mode+g.dialogue_scene()
+ var current="achievement" if g.hud.achievement_visible() else g.mode+g.dialogue_scene()
  if size==last_canvas and last_mode==current:return
  last_canvas=size
  last_mode=current
  zones=[]
  var x=size.x
  var y=size.y
+ if current=="achievement" or g.mode in ["files","difficulty"]:
+  queue_redraw()
+  return
  if g.mode=="intro":
   zones.append([Rect2(x-222,6,216,84),"cancel","长按跳过"])
  elif g.mode=="talk" or (g.mode in ["battle","win","lost"] and g.events.scene!="" and g.dialogue_scene()!=""):
@@ -71,7 +74,7 @@ func update_layout():
    zones.append([Rect2(12+74*i,bottom,70,68),["left","up","down","right"][i],["←","↑","↓","→"][i]])
   zones.append([Rect2(x-104,bottom,94,68),"confirm","确认"])
   zones.append([Rect2(x-208,bottom,94,68),"cancel","返回"])
-  if g.mode in ["battle","systems","bag","shop"]:
+  if g.mode in ["battle","systems","bag","shop","talents"]:
    zones.append([Rect2(326,bottom,74,68),"previous","上一"])
    zones.append([Rect2(406,bottom,74,68),"next","下一"])
   if g.mode=="battle":zones.append([Rect2(x-312,bottom,94,68),"bag","物品"])
@@ -114,6 +117,17 @@ func handle(e):
   var slot="finger"+str(e.index)
   if e is InputEventScreenTouch and (not e.pressed or e.canceled):
    dispatch(slot,"")
+   return true
+  if g.mode=="difficulty":
+   if e is InputEventScreenTouch:g.difficulty.pointer(g,e.position)
+   return
+  if g.mode=="files":
+   if e is InputEventScreenTouch:g.slots.pointer(g,e.position)
+   return true
+  if g.mode=="mirror_confirm" and e is InputEventScreenTouch and g.hud.skin.choice_at(e.position,2,g.sel)>=0:
+   return g.story_choice_click(e.position)
+  if e is InputEventScreenTouch and g.lessons.awakening.active(g) and e.position.y<g.get_window().content_scale_size.y-88:
+   if not g.field_menu.pointer(g,e.position):g.lessons.awakening.pointer(g,e.position)
    return true
   var action=""
   for z in zones:

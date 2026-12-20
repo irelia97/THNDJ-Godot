@@ -4,22 +4,22 @@ extends RefCounted
 # Subframes between those indices carry the planted and swinging legs.
 const ROWS={
  "c妹红.png":0,"c妖梦.png":1,"c妹红-幻想乡.png":2,
- "c辉夜.png":3,"c辉夜-幻想乡（2）.png":4
+ "c辉夜.png":3,"c辉夜-幻想乡（2）.png":4,"c幽幽子.png":5
 }
-const RATE=[.96,1.04,.96,1.,1.]
+const RATE=[.96,1.04,.96,1.,1.,.88]
 const PHASES=5
-const HEIGHT=[216,207,216,213,213]
+const HEIGHT=[216,207,216,213,213,220]
 const CELL=Vector2i(160,240)
 # Adjust proportions once at atlas creation, never while advancing a step.
 # The crown and the sole line remain fixed across all stride atlases.
 var head_scale=0.92
-func fit_head(tile:Image,neck:float,axis:float=.5)->Image:
- if head_scale==1.:return tile
+func fit_head(tile:Image,neck:float,axis:float=.5,ratio:float=head_scale)->Image:
+ if ratio==1.:return tile
  var w=tile.get_width()
  var h=tile.get_height()
  var split=roundi(h*neck)
- var top=roundi(split*head_scale)
- var narrow=roundi(w*head_scale)
+ var top=roundi(split*ratio)
+ var narrow=roundi(w*ratio)
  var out=Image.create(w,h,false,Image.FORMAT_RGBA8)
  var head=tile.get_region(Rect2i(0,0,w,split))
  head.resize(narrow,top,Image.INTERPOLATE_LANCZOS)
@@ -80,17 +80,71 @@ func gown(rest:Image,dir:int,tick:int)->Image:
    out.set_pixel(x,y,a.lerp(b,sy-j))
  return out
 
-func standing(row,dir):
+# Keep one planted foot at y=226. The other shoe passes under the pleats.
+# The side view layers a second, shaded shoe behind the nearer foot.
+func director_step(rest,dir,angle):
+ if angle==0.:return rest
+ var out=Image.create(160,240,false,Image.FORMAT_RGBA8)
+ var side=dir==1
+ var stride=sin(angle)
+ var pass_height=cos(angle)
+ var center=[74,70,0,83][dir]
+ var cut=212 if side else 211
+ for sign in [-1,1]:
+  var start=52 if side else center+mini(0,sign*20)
+  var shoe=rest.get_region(Rect2i(start,cut,36 if side else 20,226-cut))
+  if side and sign<0:
+   for x in shoe.get_width():
+    for y in shoe.get_height():
+     var c=shoe.get_pixel(x,y)
+     shoe.set_pixel(x,y,Color(c.darkened(.28),c.a))
+  var dx=roundi(sign*stride*11.) if side else 0
+  var lift=roundi(maxf(0.,pass_height*sign)*absf(stride)*9.)
+  out.blend_rect(shoe,Rect2i(Vector2i.ZERO,shoe.get_size()),Vector2i(start+dx,cut-lift))
+ # A slight dip at contact. The sword follows the hand as one rigid piece.
+ var dip=roundi(2.*stride*stride)
+ var lean=0 if side else roundi(1.6*stride)
+ var lag=sin(angle-.35)+.343
+ for y in 226:
+  var t=smoothstep(135.,213.,float(y))
+  var shift=roundi(lean*(1.-t)+t*(-3.*stride*stride if side else 3.*lag))
+  var drop=roundi(dip*(1.-t))
+  if y>=cut:
+   if dir==3:out.blit_rect(rest,Rect2i(107,y,53,1),Vector2i(107+lean,y))
+   else:out.blit_rect(rest,Rect2i(0,y,51,1),Vector2i(lean,y))
+   continue
+  var line=clampi(y-drop,0,225)
+  if dir!=3 and y>160:
+   out.blit_rect(rest,Rect2i(0,line,51,1),Vector2i(lean,y))
+   out.blend_rect(rest,Rect2i(51,line,109,1),Vector2i(51+shift,y))
+  else:out.blend_rect(rest,Rect2i(0,line,160,1),Vector2i(shift,y))
+ return out
+
+func director_pose(dir):
+ if not images.has("director"):
+  images.director=preload("res://scripts/hd_image.gd").art("res://art/field/director.png")
+  images.director.convert(Image.FORMAT_RGBA8)
+ var piece=clean(images.director.get_region(Rect2i([0,2,2,4][dir]*362+16,22,335,635)))
+ var w=mini(156,roundi(231.*piece.get_width()/piece.get_height()))
+ piece.resize(w,220,Image.INTERPOLATE_LANCZOS)
+ var frame=Image.create(160,240,false,Image.FORMAT_RGBA8)
+ frame.blit_rect(piece,Rect2i(0,0,w,220),Vector2i((160-w)/2,6))
+ return frame
+
+func standing(row,dir,pose=0):
+ if row==5:return director_pose(dir)
  var lead=row in [0,2]
  var name=("red78" if row==2 else "orange78") if lead else ("team" if row==1 else "princess")
  if not images.has(name):
-  images[name]=Image.load_from_file("res://art/field/"+name+".png")
+  images[name]=preload("res://scripts/hd_image.gd").art("res://art/field/"+name+".png")
   images[name].convert(Image.FORMAT_RGBA8)
  var d=[0,1,1,2][dir]
  var xs=[0,281] if row==2 else [0,340]
  var ys=[0,366,711,1094] if row==2 else [0,408,806,1254]
  var band=d
- var col=0
+ var col=pose
+ if lead and d!=1:
+  xs=[0,281,557,823,1086] if row==2 else [0,330,628,956,1254]
  if not lead:
   col=d*2
   xs=[45,296,542,775,1025,1252,1515] if row==1 else [0,254,511,760,1010,1271,1536]
@@ -100,15 +154,21 @@ func standing(row,dir):
  var width=mini(CELL.x-4,roundi(float(HEIGHT[row])*piece.get_width()/piece.get_height()))
  if lead and d==1:width=138 if row==2 else 132
  piece.resize(width,HEIGHT[row],Image.INTERPOLATE_LANCZOS)
- if lead:piece=fit_head(piece,.46,[.42,.39,.5][d])
- else:piece=fit_head(piece,.44 if row==1 else .405,.42 if d==1 else .5)
+ if row==2:piece=fit_head(piece,.46,[.42,.39,.5][d])
+ elif row==1:piece=fit_head(piece,.44,.42 if d==1 else .5)
  var shift=0
  if d==1:shift=10 if row>=2 else 12
- elif lead and d==0:shift=10
+ elif lead and d==0:shift=([10,10,10,10] if row==2 else [10,9,10,10])[pose]
+ elif lead and d==2:shift=[0,2,1,1][pose]
  var w=piece.get_width()
  var at=Vector2i(clampi((CELL.x-w)/2+shift,1,CELL.x-w-1),226-piece.get_height())
  var frame=Image.create(CELL.x,CELL.y,false,Image.FORMAT_RGBA8)
  frame.blit_rect(piece,Rect2i(Vector2i.ZERO,piece.get_size()),at)
+ if row==4:
+  # Match the white outfit's 80px crown-to-chin span. Use the cell margins for the bangs.
+  var strip=Rect2i(0,at.y,CELL.x,HEIGHT[row])
+  var fitted=fit_head(frame.get_region(strip),.38,.5,80./75.)
+  frame.blit_rect(fitted,Rect2i(Vector2i.ZERO,fitted.get_size()),strip.position)
  return frame
 
 # Offset each leg from the hip through knee to heel. The trailing heel
@@ -168,7 +228,7 @@ func profile(rest:Image,row:int,angle:float)->Image:
 
 func facing(rest:Image,row:int,dir:int,angle:float)->Image:
  var out=rest.duplicate()
- var hip=174 if dir==3 else (171 if row==0 else 146)
+ var hip=176 if row==0 else 159
  var split=80
  var reach=sin(angle)
  var weight=cos(angle)
@@ -176,7 +236,7 @@ func facing(rest:Image,row:int,dir:int,angle:float)->Image:
  for side in [-1,1]:
   var x=split-33 if side<0 else split
   var forward=side*reach*(1 if dir==0 else -1)
-  var lift=roundi(maxf(0.,-8.*forward+11.*side*weight))
+  var lift=roundi(maxf(0.,-10.*forward+12.*side*weight))
   var high=226-hip-lift
   for y in high:
    var t=float(y)/high
@@ -191,6 +251,10 @@ func build(name):
  var phases=PHASES
  var rests={}
  for d in [0,1,3]:rests[d]=standing(row,d)
+ # Use the drawn counter-swing, including cuffs and hands, on both vertical views.
+ var steps={}
+ if row in [0,2]:
+  for d in [0,3]:steps[d]=[rests[d],standing(row,d,1),rests[d],standing(row,d,3)]
  for half in phases:
   var atlas=Image.create(640,960,false,Image.FORMAT_RGBA8)
   for dir in [0,1,3]:
@@ -198,10 +262,13 @@ func build(name):
     var tick=phase*phases+half
     var frame:Image
     var angle=TAU*tick/(phases*4.)
-    if row in [1,3,4]:
+    if row==5:frame=director_step(rests[dir],dir,angle)
+    elif row in [1,3,4]:
      frame=gown(rests[dir],dir,tick)
     elif dir==1:frame=profile(rests[dir],row,angle)
-    else:frame=facing(rests[dir],row,dir,angle)
+    else:
+     var pose=posmod(roundi(float(tick)/phases),4)
+     frame=facing(steps[dir][pose],row,dir,angle)
     var rect=Rect2i(Vector2i.ZERO,CELL)
     atlas.blit_rect(frame,rect,Vector2i(phase,dir)*CELL)
     if dir==1:

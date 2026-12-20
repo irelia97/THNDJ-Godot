@@ -187,6 +187,20 @@ func describe(b,key,value):
  return lines
 
 # Body cues have no sound or timers of their own. Drop the cue with the state.
+func darkness(h,rect,t):
+ var height=rect.size.y
+ var width=clampf(minf(rect.size.x*.4,height*.19),10.,36.)
+ var size=clampf(height*.085,5.,13.)
+ var night=Color("281938")
+ for j in 10:
+  var phase=fposmod(t*.32+j*.3,1.)
+  var side=-1. if j%2==0 else 1.
+  var reach=lerpf(.74,1.06,phase)+.13*sin(t*2.+j*1.7)
+  var pt=Vector2(rect.get_center().x+side*width*reach,rect.position.y+height*lerpf(.52,.045,phase))
+  var fade=sin(phase*PI)
+  for layer in 5:
+   h.draw_circle(pt,size*(1.-layer*.15)*(.7+.3*fade),Color(night,.085*fade),true,-1,true)
+
 func on_body(h,a,db,rect,t):
  var mid=rect.get_center()
  var crown=Vector2(mid.x,rect.position.y-9.)
@@ -223,8 +237,10 @@ func on_body(h,a,db,rect,t):
     c.a=.57+.24*sin(t*3.)
     var r=maxf(radius,rect.size.y*.53)
     for j in 3:h.draw_arc(mid,r,t+j*TAU/3.,t+j*TAU/3.+1.75,22,c,1.7,true)
-   4,5,7:
-    var haze={4:Color("332751"),5:Color("eda2dc"),7:Color("a1c8ff")}[int(key)]
+   4:
+    darkness(h,rect,t)
+   5,7:
+    var haze=Color("eda2dc") if key=="5" else Color("a1c8ff")
     for j in 4:
      var u=fposmod(t*.65+j*.25,1.)
      var pt=crown+Vector2(sin(t*3.+j)*radius,(1.-u)*17.)

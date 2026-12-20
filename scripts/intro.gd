@@ -27,10 +27,10 @@ var old_aspect
 func layout():
  position=(get_viewport_rect().size-Vector2(800,600))*.5
 
-func draw_stars():
+func draw_stars(canvas,scale_factor=1.):
  var cfg=g.media.motion.monologue_stars
  var center=Vector2(400,300)
- var span=get_viewport_rect().size*.56
+ var span=get_viewport_rect().size*.56/scale_factor
  var fade=smoothstep(0.,1.2,warp_time)*cfg.opacity*(1.-smoothstep(0.,1.1,warp_exit))
  for star in stars:
   var t=fposmod(star[0]+warp_time*cfg.speed*star[1],1.)
@@ -45,9 +45,9 @@ func draw_stars():
   ink.a=a
   var width=.4+t*t*star[1]
   var tail=p-ray*cfg.trail*pow(t,5.)*star[1]
-  draw_line(tail,p,Color(ink,a*.52),width,true)
-  draw_circle(p,width*2.6,Color(ink,a*.09),true,-1.,true)
-  draw_circle(p,width*.82,ink,true,-1.,true)
+  canvas.draw_line(tail,p,Color(ink,a*.52),width,true)
+  canvas.draw_circle(p,width*2.6,Color(ink,a*.09),true,-1.,true)
+  canvas.draw_circle(p,width*.82,ink,true,-1.,true)
 func remind_skip():
  if not visible or skipping or wait_release:return
  hint=g.media.motion.hint_seconds
@@ -84,7 +84,7 @@ func hold_skip(down,seconds):
   monologue.wait=0.
   pump_voice(0.)
 func draw_hint(h):
- if g.controls.touch or not visible or skipping or (hint<=0 and held<=0):return
+ if g.controls.touch or (not visible and not g.chapter.narrating) or skipping or (hint<=0 and held<=0):return
  var alpha=1. if held>0 else minf(1.,hint*2.)
  var left=h.get_viewport_rect().size.x-246.
  h.box(left,14,230,43,Color(.04,.07,.12,.83*alpha))
@@ -98,7 +98,16 @@ func draw_hint(h):
   h.draw_circle(center+Vector2.from_angle(end)*13.,2.,gold,true,-1.,true)
  h.draw_line(center,center+Vector2.from_angle(end)*10.,gold,1.6,true)
  h.draw_circle(center,2.,gold,true,-1.,true)
- h.txt(left+50.,42,("按住 B 跳过" if g.controls.pad else "按住 ESC 跳过")+("动画" if monologue.is_empty() else "独白"),18,Color(1,.96,.87,alpha))
+ h.txt(left+50.,42,("按住 B 跳过" if g.controls.pad else "按住 ESC 跳过")+("动画" if monologue.is_empty() and not g.chapter.narrating else "独白"),18,Color(1,.96,.87,alpha))
+func reset_stars():
+ warp_time=0.
+ warp_exit=0.
+ stars.clear()
+ var rng=RandomNumberGenerator.new()
+ rng.seed=813
+ var cfg=g.media.motion.monologue_stars
+ for i in int(cfg.count):
+  stars.append([rng.randf(),rng.randf_range(.62,1.45),rng.randf()*TAU,Color(cfg.colors[i%cfg.colors.size()])])
 func begin():
  g.town.init_state()
  monologue={}
@@ -111,14 +120,7 @@ func begin():
  old_aspect=get_window().content_scale_aspect
  get_window().content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
  layout()
- warp_time=0.
- warp_exit=0.
- stars.clear()
- var rng=RandomNumberGenerator.new()
- rng.seed=813
- var cfg=g.media.motion.monologue_stars
- for i in int(cfg.count):
-  stars.append([rng.randf(),rng.randf_range(.62,1.45),rng.randf()*TAU,Color(cfg.colors[i%cfg.colors.size()])])
+ reset_stars()
  # Picture IDs such as 49 and 50 set the canvas Z, above ordinary HUD drawing.
  g.hud.z_index=101
  g.audio(-1)
@@ -248,12 +250,42 @@ func media(code,p):
    224:light=g.media.motion.intro_flash_strength
 func _draw():
  draw_rect(Rect2(-position,get_viewport_rect().size),Color.BLACK)
- if not monologue.is_empty():draw_stars()
+ if not monologue.is_empty():draw_stars(self)
  if page>=0:
   var s=g.texts.text("intro/"+str(page),script_data[1][page])
-  var frame=timer*script_data[2].fps
-  var size=int(script_data[2].MES_FONT_SIZE)
-  var y=300-roundi(size*1.36)*s.split("\n").size()/2+size
-  var alpha=clampf((cue.frames-frame)/cue.fade,0,1) if cue.fade>0 else 1.
-  g.dialogue.sync(g)
-  g.dialogue.draw(self,s,0,y,800,size,Color(1,1,1,alpha),true,true)
+  draw_voice(self,s,cue,timer)
+
+func draw_voice(canvas,s,timing,seconds):
+ var frame=seconds*script_data[2].fps
+ var size=int(script_data[2].MES_FONT_SIZE)
+ var y=300-roundi(size*1.36)*s.split("\n").size()/2+size
+ var alpha=clampf((timing.frames-frame)/timing.fade,0,1) if timing.fade>0 else 1.
+ g.dialogue.sync(g)
+ g.dialogue.draw(canvas,s,0,y,800,size,Color(1,1,1,alpha),true,true)
+
+# Use Map009's measured closing delay after the final punctuation pause.
+func voice_cue(raw):
+ var cfg=script_data[2]
+ var step=int(cfg.MES_SPEED)+1
+ var fade=0
+ var end=RegEx.create_from_string(r"\\+(t|f\[(\d+)\])$").search(raw)
+ if end:
+  fade=int(end.get_string(2))
+  raw=raw.left(end.get_start())
+ var text=""
+ var points=[]
+ var frames=0
+ var escaped=false
+ for c in raw.strip_edges():
+  if c=="\\":
+   escaped=true
+   continue
+  points.append(frames)
+  text+=c
+  frames+=step
+  if escaped and c in ["。","，"]:
+   frames+=step*(1+int(cfg.PERIOD_PAUSE if c=="。" else cfg.COMMA_PAUSE))
+  escaped=false
+ var ref=script_data[3]["19" if fade>0 else "9"]
+ frames+=int(ref.frames-ref.points.back()-ref.fade)-step*(2+int(cfg.PERIOD_PAUSE))+fade
+ return {"text":text,"points":points,"frames":frames,"fade":fade}

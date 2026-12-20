@@ -7,26 +7,13 @@ const TINT=["92d6ff","bea6ff","cef4ff","969bff","ffd4ee","a4beff","ffeac3","edfa
 func stance(b,h,f,foot,pose,face,tilt,tint):
  var height=b.body_height(f.actor)
  h.draw_set_transform(foot,tilt,Vector2(face,1))
- if pose==0:
-  var tex=b.poses.dojo(0)
-  var size=tex.get_size()*height/b.poses.IAIDO_HEIGHT
-  h.draw_texture_rect(tex,Rect2(-size*Vector2(.5,1.),size),false,tint)
- elif pose==4:
-  var region=b.trial_region({"id":5},4)
-  var size=region.size*height/b.poses.BLADE_HEIGHT
-  h.draw_texture_rect_region(b.trial_sheet,Rect2(-size*Vector2(.61,1.),size),region,tint)
- elif pose==5:
-  var region=b.trial_region({"id":5})
-  var size=region.size*height/b.poses.BLADE_HEIGHT
-  h.draw_texture_rect_region(b.trial_sheet,Rect2(-size*Vector2(.5,1.),size),region,tint)
- else:
-  b.motion.paint(h,b.motion.sprite(b,{"actor":true,"id":5},pose,height),Vector2.ZERO,tint)
+ b.drawings.draw(h,5,pose,Vector2.ZERO,height,false,tint)
  h.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func flash(h,p,c,r,a):
  if a<=.001:return
  h.skin.glow(p.x,p.y,r,Color(c,a))
- h.skin.star(p.x,p.y,r*.44,Color(1,1,1,a))
+ h.draw_circle(p,3.*a,Color(1,1,1,a))
  for i in 13:
   var d=Vector2.from_angle(i*2.4)
   var q=p+d*r*(1.-a)*(.5+.19*(i%4))
@@ -146,13 +133,12 @@ func lower(h,tex,pivot,front,progress,pull=0.):
  return hips
 
 func grip(b,h,f,home,amount,glint,face,progress):
- var scale=b.body_height(f.actor)/b.poses.IAIDO_HEIGHT
- var root=Transform2D(0.,home).scaled_local(Vector2(face,1)*scale)
- h.draw_set_transform_matrix(root)
- var hips=lower(h,b.poses.dojo(0),Vector2(210,511),-1.,progress,amount)
- h.draw_set_transform_matrix(Transform2D.IDENTITY)
- root=root.translated_local(hips)
- flash(h,root*Vector2(15.-35.*amount,-193.-6.*amount),Color("a4dcff"),74.,glint)
+ var height=b.body_height(f.actor)
+ var frame=16 if progress<.28 else (17 if amount<.52 else 18)
+ b.drawings.draw(h,5,frame,home,height,face<0.)
+ if glint<=.001:return
+ var mark=home+Vector2(-face*.09,-.37)*height
+ flash(h,mark,Color("a4dcff"),74.,glint)
 
 func charge(b,h,f,t,home,first):
  var energy=smoothstep(0.,first-9.,t)
@@ -219,15 +205,20 @@ func draw(b,h,f,t):
   charge(b,h,f,t,home,first)
  elif t>=leave:
   var age=t-leave
-  var back=-side if single else side
-  var settle=smoothstep(leave,last+1. if delayed else leave+5.,t)
-  if t>=f.end-f.start-4.:
-   stance(b,h,f,home,5,side,0.,Color.WHITE)
-  elif age<3.:
-   stance(b,h,f,home,3,back,0.,Color.WHITE)
+  var seat=last-1. if delayed else leave+7.
+  var settle=smoothstep(leave,seat,t)
+  if f.id==39 and age<8.:
+   var dest=b.body_foot(f.targets[0])+Vector2(38,-24.-b.lights.contact_fx.lift(f,0,leave))
+   var u=smoothstep(0.,8.,age)
+   var pivot=dest.lerp(home,u)-Vector2(0,52.*sin(u*PI))
+   stance(b,h,f,pivot,10 if age<3. else b.drawings.SETTLE,side,-.14*(1.-u),Color.WHITE)
+  elif t>=f.end-f.start-4.:
+   stance(b,h,f,home,0,side,0.,Color.WHITE)
   else:
-   grip(b,h,f,home,1.-settle,.5*maxf(0.,1.-absf(t-last)/4.),back,.62*(1.-settle))
-  flash(h,home-Vector2(0,42),Color("c2dfff"),91.,maxf(0.,1.-age/7.))
+   if not single and age<3.:stance(b,h,f,home,b.drawings.SETTLE,side,0.,Color.WHITE)
+   else:b.drawings.sheathe(h,home,b.body_height(f.actor),single,side<0.,settle)
+   flash(h,home+Vector2(-side*.04,-.52)*b.body_height(f.actor),Color("a4dcff"),48.,.5*maxf(0.,1.-absf(t-seat)/4.))
+  flash(h,home-Vector2(0,42),Color("c2dfff"),91.,maxf(0.,1.-absf(age-(8. if f.id==39 else 0.))/7.))
  for i in count:
   var age=t-f.hits[i]
   if age< -5.:break
@@ -237,16 +228,33 @@ func draw(b,h,f,t):
    var main=j==i%f.points.size()
    var mark=f.points[j][0]
    var foot=b.body_foot(f.targets[j])
+   if f.id in [39,311]:
+    var rise=b.lights.contact_fx.lift(f,j,t)
+    mark.y-=rise
+    foot.y-=rise
    var face=side if single or (i+j)%2==0 else -side
-   var pose=[2,3,4,1,2,4,3,2][i]
+   var pose=[5,20,21,19,8,7,22,10][i]
    var tint=Color(TINT[i])
    var pos=foot+Vector2(face*(63.-clampf(age,-3.,4.)*3.),[-2.,-7.,3.,-29.,-13.,5.,-23.,0.][i])
+   if f.id in [39,311] and i==count-1:pos=foot+Vector2(side*38.,86.-smoothstep(-2.,4.,age)*110.)
    if active:
-    if age< -1. and i==0:pose=1
-    for k in [2,1,0]:
+    if age< -1. and i==0:pose=4
+    if f.id==39:
+     # Carry the cut into the next stance, with a short hold on contact.
+     var drive=smoothstep(-2.,0.,age)+.42*smoothstep(1.,4.,age)
+     if i<count-1:pos+=Vector2(face*(27.-26.*drive+age*3.),(1.-drive)*(-17. if i%2 else 16.))
+     var path=Vector2(face*19.,(-13. if i%2 else 12.)) if i<count-1 else Vector2(0,24.)
+     var fade=1.-smoothstep(.2,3.5,age)
+     for k in [2,1]:
+      if fade>.01:stance(b,h,f,pos+path*k,pose,face,0.,Color(tint,fade*.22/k))
+     stance(b,h,f,pos,pose,face,face*[.02,-.08,-.12,.16,.08,-.04,.18,-.15][i],Color.WHITE)
+     if age>=0. and age<5. and j in f.contacts[i]:
+      b.lights.contact_fx.sparks(h,mark,age,tint,9,ANGLES[i]+PI,.53,11.,.15)
+    for k in ([] if f.id==39 else [2,1,0]):
      var alpha=(1. if main else .42)*[1.,.32,.14][k]
      stance(b,h,f,pos+Vector2(k*16.*face,0),pose,face,face*[.02,-.08,-.12,.16,.08,-.04,.18,-.15][i],Color(Color.WHITE if k==0 and main else tint,alpha))
     flash(h,pos-Vector2(0,43),tint,61.,maxf(0.,1.-absf(age+2.)/4.)*.64)
+   if f.id==37:continue
    if j not in f.contacts[i]:
     # A dodged swing still passes by, without a hit flash on the body.
     if age>=-2. and age<4.:
@@ -259,6 +267,10 @@ func draw(b,h,f,t):
     continue
    var hold=last-f.hits[i]-4. if delayed and i==count-1 else 0.
    slash(h,mark,ANGLES[i]+j*.18,tint,age,[98.,79.,116.,90.,111.,105.,93.,127.][i],[36.,-44.,9.,27.,-29.,52.,-16.,-48.][i],hold)
+ if f.id==37:
+  for j in f.points.size():
+   b.lights.contact_fx.draw(h,37,home-Vector2(12.,b.body_height(f.actor)*.39),f.points[j][0],f.hits,t,f.contacts,j)
+  return
  if delayed:
   for j in f.contacts[-1]:
    var mark=f.points[j][0]

@@ -16,7 +16,7 @@ const CELLS=[
  7,9,4,37,38,39,30,14,10,13,24,26,27,11,28,31,36,1]
 func pose(sheet,index):
  if not textures.has(sheet):
-  var im=Image.load_from_file("res://art/battle/"+sheet+".png")
+  var im=preload("res://scripts/hd_image.gd").art("res://art/battle/"+sheet+".png")
   var frames=[]
   for box in atlas.bounds[sheet]:
    var tile=im.get_region(Rect2i(box[0],box[1],box[2],box[3]))
@@ -27,7 +27,7 @@ func pose(sheet,index):
 
 func dojo(index):
  if not textures.has("iaido"):
-  var sheet=Image.load_from_file("res://art/battle/iaido.png")
+  var sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/iaido.png")
   textures.iaido=[]
   for rect in [Rect2i(130,77,420,511),Rect2i(768,14,341,576),Rect2i(116,623,386,607),Rect2i(618,694,624,535)]:
    var tile=sheet.get_region(rect)
@@ -40,7 +40,7 @@ func dojo(index):
    tile.fix_alpha_edges()
    tile.generate_mipmaps()
    textures.iaido.append(ImageTexture.create_from_image(tile))
-  var recover=Image.load_from_file("res://art/field/director.png").get_region(Rect2i(740,22,335,635))
+  var recover=preload("res://scripts/hd_image.gd").art("res://art/field/director.png").get_region(Rect2i(740,22,335,635))
   recover=recover.get_region(recover.get_used_rect())
   recover.flip_x()
   recover.resize(roundi(550.*recover.get_width()/recover.get_height()),550,Image.INTERPOLATE_LANCZOS)
@@ -53,10 +53,40 @@ func flight(seconds):
  var phase=fposmod(seconds,1.05)/1.05
  return enemy(DRAGON,[0,1,2,3,2,1][int(phase*6.)])
 
+# Sheet, quadrant, logical battle footprint.
+const CH2={
+ "b勇仪.png":["oni",0,118],"b萃香.png":["oni",1,99],
+ "b小萃香.png":["oni",2,70],"b鬼神大.png":["onigami",0,215],
+ "b双刀杰比西斯.png":["scouts",0,138],"b刀疤老大.png":["scouts",1,112],
+ "b妖鬼亚洛尼洛.png":["scouts",2,158],"b蛇妖杜丽梅尔.png":["scouts",3,119],
+ "b魔兽哥斯拉.png":["behemoths",0,230],"b遗迹恶魔.png":["behemoths",1,144]
+}
+func chapter_enemy(name,col):
+ var stem=CH2[name][0]
+ if not textures.has(stem):
+  var path="res://art/field/onigami.png" if stem=="onigami" else "res://art/battle/"+stem+".png"
+  var sheet=preload("res://scripts/hd_image.gd").art(path)
+  sheet.convert(Image.FORMAT_RGBA8)
+  var columns=3 if stem=="onigami" else 2
+  var size=sheet.get_size()/columns
+  textures[stem]=[]
+  for i in range(6,9) if columns==3 else range(4):
+   var piece=sheet.get_region(Rect2i(Vector2i(i%columns,i/columns)*size,size))
+   var pixels=piece.get_data()
+   for j in range(3,pixels.size(),4):
+    pixels[j]=clampi((int(pixels[j])-22)*255/213,0,255)
+   piece.set_data(size.x,size.y,false,Image.FORMAT_RGBA8,pixels)
+   piece=piece.get_region(piece.get_used_rect())
+   piece.fix_alpha_edges()
+   piece.generate_mipmaps()
+   textures[stem].append(ImageTexture.create_from_image(piece))
+ return textures[stem][clampi(col,0,2) if stem=="onigami" else CH2[name][1]]
+
 func enemy(name,col=0):
+ if CH2.has(name):return chapter_enemy(name,col)
  if name==DRAGON:
   if not textures.has(name):
-   var sheet=Image.load_from_file("res://art/battle/shadowflight.png")
+   var sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/shadowflight.png")
    textures[name]=[]
    # Same shoulder and snout anchors across both rows of the wing cycle.
    for i in 4:
@@ -65,11 +95,20 @@ func enemy(name,col=0):
     tile.generate_mipmaps()
     textures[name].append(ImageTexture.create_from_image(tile))
   return textures[name][col]
- if name=="b幽幽子.png":return dojo(col+1)
+ if name=="b幽幽子.png":
+  const Director=preload("res://scripts/director_fx.gd")
+  if not textures.has(name):
+   textures[name]=[]
+   for i in Director.ATTACK:
+    var tile=AtlasTexture.new()
+    tile.atlas=Director.sheet_for(i)
+    tile.region=Director.CELLS[i][0]
+    textures[name].append(tile)
+  return textures[name][col]
  if name=="b妖梦.png":
   # The thief and party slot 5 share the white first-chapter costume.
   if not textures.has(name):
-   var sheet=Image.load_from_file("res://art/battle/party_chibi.png")
+   var sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/party_chibi.png")
    textures[name]=[]
    for region in [Rect2i(708,14,182,312),Rect2i(692,690,216,287),Rect2i(640,1355,307,250),Rect2i(698,338,207,312)]:
     var frame=sheet.get_region(region)

@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(dir=runtime) as tmp:
         if n.startswith(('menu','ui_')):return 2
         return 4 if max(v[1:3])<=680 else 2
     for scale in [4,3,2]:
-        items=[(n,v) for n,v in rows.items() if ('--changed' not in os.sys.argv or n in os.sys.argv[2:]) and desired(n,v)==scale and v[4]!='video' and (v[4]!='neural' or v[3]!=scale)]
+        items=[(n,v) for n,v in rows.items() if ('--changed' not in os.sys.argv or n in os.sys.argv[2:]) and v[0].endswith('.png') and v[4]!='svg' and desired(n,v)==scale and v[4]!='video' and (v[4]!='neural' or v[3]!=scale)]
         if not items:continue
         src=path/f'in{scale}'
         dest=path/f'out{scale}'

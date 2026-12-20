@@ -2,6 +2,8 @@ extends RefCounted
 
 const DIR="res://art/field/"
 var metadata={}
+var frontier=preload("res://scripts/frontier.gd").new()
+var scenery=preload("res://scripts/scenery.gd").new()
 var grove=preload("res://scripts/field_trees.gd").new()
 var people=preload("res://scripts/field_people.gd").new()
 var detail=preload("res://scripts/field_detail.gd").new()
@@ -9,6 +11,49 @@ var town_art=preload("res://scripts/field_town.gd").new()
 var images={}
 var cells=[]
 var solids={}
+var decor_bases={}
+var floor_data={}
+
+# Prefer original blocked ground. A new solid may occupy an open cell only
+# if all eight neighbours are open and no transfer or interaction is nearby.
+func decor_base(x,y,width):
+ var w=detail.width
+ var masks=floor_data.masks
+ var origin=Vector2i(floori(x),floori(y-.45))
+ var radius=1 if width>=2.5 else 0
+ for delta in [Vector2i.ZERO,Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN]:
+  var pos=origin+delta
+  if pos.x<=radius or pos.x>=w-1-radius or pos.y<1 or pos.y>=int(masks.size()/w)-1:continue
+  var k=pos.x+w*pos.y
+  var valid=true
+  for index in range(k-radius,k+radius+1):
+   if decor_bases.has(index) or floor_data.cells.has(str(index)):
+    valid=false
+    break
+   # Indoor walls and empty space also have mask 15. Require open floor.
+   if detail.map_id in [30,32] and (delta!=Vector2i.ZERO or masks[index]!=0):
+    valid=false
+    break
+   if detail.map_id==30 and (detail.cleaned.get(index,0) not in [47,48] or cells[index][1]!=0):
+    valid=false
+    break
+   if detail.map_id==29 and (detail.cleaned.get(index,0) not in [1,43] or cells[index][0]==388 or cells[index].any(func(t):return t>=560 and t<=631)):
+    valid=false
+    break
+   if masks[index]!=15:
+    if delta!=Vector2i.ZERO or radius>0:
+     valid=false
+     break
+    for d in [0,1,-1,w,-w,w+1,w-1,-w+1,-w-1]:
+     if masks[index+d]!=0 or floor_data.cells.has(str(index+d)) or decor_bases.has(index+d):
+      valid=false
+      break
+  if not valid:continue
+  for index in range(k-radius,k+radius+1):
+   decor_bases[index]=true
+   solids[index]=true
+  return Vector2(pos.x+.5,pos.y+.94)
+ return Vector2.INF
 var flowers=[]
 
 # Cell centres within solid bases only. Roof, sign and entrance events retain
@@ -20,6 +65,14 @@ func footprint(left,top,right,bottom):
     solids[x+y*detail.width]=true
 
 func collision(id):
+ if id==30:
+  # The desk and the cabinet extend below the wall tiles in the MOD.
+  footprint(12,11,14,12)
+  footprint(13,20,15,21)
+  footprint(21,20,23,22)
+  footprint(17,11,19,12)
+  for x in [9,10,20]:footprint(x,11,x+1,12)
+  footprint(19,28,20,29)
  # Full three-tile service counter, including its open leftmost source tile.
  if id==10:footprint(6,8,9,9)
  for item in GARDENS.get(id,[]):
@@ -43,6 +96,22 @@ func collision(id):
   elif rec[1] in [0,1]:footprint(x,y-1,x+rec[4],y)
  for obj in detail.props:
   var p=obj[2]
+  # Only the floor row under chests, bookcases and stoves is solid.
+  if obj[0]=="rooms" and obj[1] in [2,3,4,12]:
+   var half=obj[3]*.39
+   footprint(p.x-half,p.y-1.,p.x+half,p.y)
+  if obj[0]=="beds" and id==30:
+   footprint(p.x-.45,p.y-3.,p.x+.45,p.y)
+  if id==30 and obj[0]=="furnish" and obj[1]==0:
+   # Four chairs surround the existing blocked table. Leave its east approach open.
+   for dx in [-1,1]:
+    for dy in [-1,1]:
+     var seat=Vector2i(floori(p.x)+dx,floori(p.y-1.5)+dy)
+     var index=seat.x+seat.y*detail.width
+     if not floor_data.cells.has(str(index)):solids[index]=true
+  if id==29 and ((obj[0]=="goods" and obj[1]==3) or obj[0]=="trees" or (obj[0]=="edo" and obj[1] in [8,9,14])):
+   var k=floori(p.x)+floori(p.y-.5)*detail.width
+   if not floor_data.cells.has(str(k)):solids[k]=true
   if id==3 and ((obj[0]=="goods" and obj[1] in [3,4]) or (obj[0]=="wares" and obj[1]==9)):
    footprint(p.x-.47,p.y-.98,p.x+.47,p.y)
   if obj[0]=="market" and obj[1]==3:footprint(p.x-1,p.y-2,p.x+1,p.y)
@@ -85,6 +154,8 @@ func dress(id):
 
 func prepare(g):
  solids.clear()
+ decor_bases.clear()
+ floor_data=g.passages.maps.get(str(g.map_id),{})
  flowers.clear()
  cells=[]
  town_art.prepare(0,0,cells)
@@ -93,11 +164,19 @@ func prepare(g):
  materials.clear()
  outdoor=false
  if g.hd.is_empty() or "--classic-field" in OS.get_cmdline_user_args() or g.map_id==9:return
+ if g.map_id in [32,36,37,43,44,45] or g.second.db.maps.has(str(g.map_id)) or g.interlude.rooms.maps.has(str(g.map_id)):
+  detail.prepare(g.map_id,int(g.m.w),[])
+  return
  if metadata.is_empty():metadata=JSON.parse_string(FileAccess.get_file_as_string(DIR+"layout.json"))
  cells=metadata.get(str(g.map_id),{}).get("layers",[])
  assert(cells.size()==int(g.m.w*g.m.h))
  town_art.prepare(g.map_id,int(g.m.w),cells)
  detail.prepare(g.map_id,int(g.m.w),cells)
+ if g.map_id==22:
+  # Shift the whole desk, including the approach to the mirror, one tile west.
+  var masks=g.passages.maps["22"].masks
+  for k in [128,129,130]:masks[k]=15
+  for k in [109,131]:masks[k]=0
  collision(g.map_id)
  for gate in g.town.db.links.get(str(g.map_id),[]):
   solids.erase(int(gate[0]+gate[1]*g.m.w))
@@ -136,7 +215,7 @@ func tiles(original):
 
 func picture(key):
  if not images.has(key):
-  var im=Image.load_from_file(DIR+key+".png")
+  var im=preload("res://scripts/wall_scrolls.gd").atlas() if key=="scrolls" else preload("res://scripts/hd_image.gd").art(DIR+key+".png")
   im.generate_mipmaps()
   images[key]=ImageTexture.create_from_image(im)
  return images[key]
@@ -149,7 +228,8 @@ func batch(key):
   batches[key]=st
  return batches[key]
 
-func quad(key,idx,foot,w,h,strength=1.,depth_bias=.86,hue=-1.,entrance=-1):
+func quad(key,idx,foot,w,h,strength=1.,depth_bias=.86,hue=-1.,interior=-1):
+ var entrance=town_art.ENTRANCES.get(interior,-1)
  var shade=hue if hue>=0. else rng.randf()
  if key=="trees" and hue<0.:
   grove.grow(self,foot,w,h)
@@ -166,7 +246,7 @@ func quad(key,idx,foot,w,h,strength=1.,depth_bias=.86,hue=-1.,entrance=-1):
  for uv in vertices:
   var rise=h*(1.-uv.y)
   var pt=Vector3(foot.x+(uv.x-.5)*w,.012,foot.y-rise)
-  if (strength<.2 and key!="shadow") or key in ["houses","dojo"] or key=="market" and idx>=2 or key=="river" and idx<=1 or key=="goods" and idx==2 and foot.x<37:
+  if (strength<.2 and key!="shadow") or key in ["houses","dojo"] or key=="market" and idx>=2 or key=="river" and idx in [0,1,3] or key=="goods" and idx==2 and foot.x<37:
    var depth=.045
    if key=="depths":depth+=.005*idx+.0006*foot.x
    if key=="river" and idx==1:depth=.22
@@ -178,12 +258,14 @@ func quad(key,idx,foot,w,h,strength=1.,depth_bias=.86,hue=-1.,entrance=-1):
    pt+=Vector3(0,1,.6)*depth
   elif key!="shadow":
    var bias=depth_bias
-   if key in ["goods","wares","rooms","edo"]:bias=.48
+   if key in ["goods","wares","rooms","beds","edo","scrolls"]:bias=.48
    if key=="wares" and idx==7:bias=.6
    if key=="goods" and idx==5:bias=.63
    pt+=Vector3(0,1,.6)*((bias+.6*rise)/1.36)
   # Store projected width / height for uniform facade scaling.
   mesh.set_color(Color(idx/16.,shade,w*sqrt(1.36)/(h*4.) if key=="houses" else strength,(entrance+1)/8. if key in ["houses","dojo"] else 1.))
+  # Facades share a material. Keep the destination separate from the door style.
+  if key in ["houses","dojo"]:mesh.set_uv2(Vector2(interior,0))
   mesh.set_uv(uv)
   mesh.add_vertex(pt)
 
@@ -289,10 +371,137 @@ func walkable_surface(id,k,w,kind):
   return 100+floor_kind
  return kind
 
+var ruin_tiles=JSON.parse_string(FileAccess.get_file_as_string("res://art/field/ruins.json"))
+const CHAPTER_ROOMS={31:"hakugyoku31",33:"rift",51:"tunnel",52:"nest",70:"oasis",73:"oldcity",76:"heaven76"}
+# Map 076. Trace only the upper silhouettes that can cross a walking lane.
+# The first number is the original priority boundary, followed by atlas pixels.
+const HEAVEN_EDGES=[
+ [9, [257,568,257,521,414,521,422,512,431,509,426,521,431,522,431,568]],
+ [9, [443,568,443,529,447,523,473,523,474,529,506,529,508,523,533,523,535,529,569,529,570,523,597,523,598,529,620,529,622,568]],
+ [11,[254,690,258,665,263,659,276,655,291,657,301,663,307,685,307,700,255,700]],
+ [11,[315,700,315,684,320,664,329,659,343,657,358,660,365,666,372,688,371,700]],
+ [11,[375,684,379,663,398,643,387,630,395,626,400,629,405,620,412,627,425,622,430,628,419,639,432,649,443,678,407,693,385,691]],
+ [7, [816,405,819,385,827,379,867,379,877,386,880,405]],
+ [7, [940,405,942,386,951,379,993,379,1002,386,1005,405]],
+ [6, [882,376,883,351,895,351,905,338,914,338,924,349,935,350,935,376]],
+ [6, [313,376,315,349,322,341,351,336,372,327,391,333,423,340,433,350,435,376]],
+ [6, [441,376,442,350,451,341,480,335,501,327,520,333,549,340,560,350,563,376]]
+]
+
+const HAKUGYOKU_EDGES=[
+ [9,[254,550,257,510,422,510,425,550]],
+ [9,[443,550,447,510,619,510,622,550]],
+ [6,[290,376,294,323,311,313,349,307,386,311,418,322,423,376]],
+ [6,[430,376,435,322,451,314,492,307,533,312,558,323,562,376]],
+ [6,[885,375,885,318,905,318,914,308,924,318,943,318,943,375]],
+ [7,[812,405,815,356,824,352,872,352,882,356,882,405]],
+ [7,[951,405,953,356,964,352,1010,352,1018,356,1019,405]]
+]
+
+func room_furniture(ground,material,edges):
+ var mesh=SurfaceTool.new()
+ mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+ for outline in edges:
+  var points=PackedVector2Array()
+  var coords=outline[1]
+  for i in range(0,coords.size(),2):
+   points.append(Vector2(coords[i],coords[i+1])/1254.)
+  var indices=Geometry2D.triangulate_polygon(points)
+  assert(indices.size()==3*(points.size()-2))
+  for i in indices:
+   var uv=points[i]
+   var pos=Vector3(uv.x,0,uv.y)*20.-Vector3(10,0,10)
+   var depth=(192.*.0051+.6*(outline[0]-uv.y*20.))/1.36
+   mesh.set_uv(uv)
+   mesh.add_vertex(pos+Vector3(0,1,.6)*depth)
+ var front=MeshInstance3D.new()
+ front.name="CaveScreen" if detail.map_id==52 else "HeavenFurniture" if detail.map_id==76 else "HakugyokuFurniture"
+ front.mesh=mesh.commit()
+ front.material_override=material.duplicate()
+ front.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+ ground.add_child(front)
+
+var road
 func build(g,ground,atlas):
- if cells.is_empty():return
+ road=null
+ if detail.map_id==69:
+  road=ShaderMaterial.new()
+  road.shader=preload("res://shaders/drive.gdshader")
+  road.set_shader_parameter("road",picture("drive"))
+  ground.material_override=road
+  return
+ if cells.is_empty():
+  if g.interlude.detail.rooms.has(str(detail.map_id)):
+   preload("res://scripts/nao_interior.gd").build(self,g,ground)
+   finish_props(g)
+   return
+  if detail.map_id==32:
+   preload("res://scripts/mirror_hall.gd").build(self,g,ground,atlas)
+  if detail.map_id in [43,44,45] and not "--scenery-baseline" in OS.get_cmdline_user_args():
+   for tile in g.m.tops:detail.cleaned[int(tile[0])]=1
+   var mat=StandardMaterial3D.new()
+   mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+   mat.albedo_texture=picture("square45" if g.map_id==45 else "hall"+str(g.map_id))
+   ground.material_override=mat
+   if detail.map_id==43:
+    # Keep the service aisle to the right of the counter reachable.
+    var shop=ShaderMaterial.new()
+    shop.shader=preload("res://shaders/saloon_floor.gdshader")
+    shop.set_shader_parameter("hall",mat.albedo_texture)
+    ground.material_override=shop
+   if detail.map_id==45:
+    var square=ShaderMaterial.new()
+    square.shader=preload("res://shaders/plaza.gdshader")
+    square.set_shader_parameter("plaza",mat.albedo_texture)
+    var garden=preload("res://scripts/hd_image.gd").art("res://art/plaza_garden.png")
+    garden.generate_mipmaps()
+    square.set_shader_parameter("garden",ImageTexture.create_from_image(garden))
+    ground.material_override=square
+    frontier.banner(g)
+    frontier.add_wind(g)
+  if CHAPTER_ROOMS.has(detail.map_id):
+   var mat=StandardMaterial3D.new()
+   mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+   mat.albedo_texture=picture(CHAPTER_ROOMS[detail.map_id])
+   if detail.map_id==52:
+    # Foreground folds of the screen, traced on the original 1254 px canvas.
+    room_furniture(ground,mat,[[8.15,[502,384,563,371,627,384,627,500,564,486,502,500]]])
+   if detail.map_id==76:room_furniture(ground,mat,HEAVEN_EDGES)
+   if detail.map_id==31:room_furniture(ground,mat,HAKUGYOKU_EDGES)
+   if detail.map_id==70:
+    var oasis=ShaderMaterial.new()
+    oasis.shader=preload("res://shaders/oasis.gdshader")
+    oasis.set_shader_parameter("ground",mat.albedo_texture)
+    ground.material_override=oasis
+   else:ground.material_override=mat
+   for tile in g.m.tops:detail.cleaned[int(tile[0])]=1
+   return
+  if detail.map_id in [65,66,72]:
+   var tower=ShaderMaterial.new()
+   tower.shader=preload("res://shaders/tower.gdshader")
+   tower.set_shader_parameter("painting",picture("summit7" if g.map_id==66 else "bridge6"))
+   tower.set_shader_parameter("summit",g.map_id==66)
+   tower.set_shader_parameter("crisis",g.map_id==72)
+   ground.material_override=tower
+   for tile in g.m.tops:detail.cleaned[int(tile[0])]=1
+   return
+  if detail.map_id in range(53,65):
+   var terrain=ShaderMaterial.new()
+   terrain.shader=preload("res://shaders/ghost_city.gdshader")
+   terrain.set_shader_parameter("ground",atlas)
+   terrain.set_shader_parameter("sky",g.tex(g.m.sky) if g.m.sky!="" else atlas)
+   terrain.set_shader_parameter("dims",Vector2(g.m.w,g.m.h))
+   terrain.set_shader_parameter("stone",picture("ruinstone"))
+   terrain.set_shader_parameter("wall",picture("ruinwall"))
+   var kinds=Image.create_from_data(int(g.m.w),int(g.m.h),false,Image.FORMAT_RGB8,PackedByteArray(ruin_tiles[str(g.map_id)]))
+   terrain.set_shader_parameter("tiles",ImageTexture.create_from_image(kinds))
+   ground.material_override=terrain
+  if detail.map_id in [35,36,37,67,68,71] and not "--scenery-baseline" in OS.get_cmdline_user_args():
+   frontier.build(self,g,ground,atlas)
+  if detail.map_id in [32,35,36,37,67,68,71]:finish_props(g)
+  return
  var w=int(g.m.w)
- var mask=Image.create(w,int(g.m.h),false,Image.FORMAT_L8)
+ var mask=Image.create(w,int(g.m.h),false,Image.FORMAT_RGB8 if g.map_id==29 else Image.FORMAT_L8)
  for k in cells.size():
   var row=cells[k]
   var x=k%w
@@ -304,7 +513,7 @@ func build(g,ground,atlas):
   if detail.cleaned.has(k) and not (g.map_id==12 and k in [169,189] and g.combat.state.variables.get("25",0)>=8):kind=detail.cleaned[k]
   if int(g.passages.maps[str(g.map_id)].masks[k])!=15:
    kind=walkable_surface(g.map_id,k,w,kind)
-  mask.set_pixel(x,y,Color(kind/255.,0,0))
+  mask.set_pixel(x,y,detail.island_pixel(k,kind) if g.map_id==29 else Color(kind/255.,0,0))
   if outdoor:landscape(row,Vector2(x+.5,y+.5),g.m.h)
  var mat=ShaderMaterial.new()
  mat.shader=preload("res://shaders/field_ground.gdshader")
@@ -312,6 +521,7 @@ func build(g,ground,atlas):
  mat.set_shader_parameter("paint",picture("floor"))
  mat.set_shader_parameter("surfaces",picture("surfaces"))
  mat.set_shader_parameter("island",detail.map_id==29)
+ if detail.map_id==29:mat.set_shader_parameter("cliffs",picture("island_cliffs"))
  mat.set_shader_parameter("quarry",detail.map_id==166)
  mat.set_shader_parameter("cold",detail.cold)
  mat.set_shader_parameter("lamps",detail.lamp_map(w,int(g.m.h)))
@@ -322,13 +532,36 @@ func build(g,ground,atlas):
  town_art.draw(self,g.map_id)
  town_art.vendors(g)
  detail.draw(self)
+ finish_props(g)
+
+func finish_props(g):
+ if not "--scenery-baseline" in OS.get_cmdline_user_args():scenery.draw(self,g)
  for key in batches:
   var node=MeshInstance3D.new()
   node.name="Field_"+key
   node.mesh=batches[key].commit()
   var material=ShaderMaterial.new()
+  if key.begins_with("nao_"):
+   material.shader=preload("res://shaders/frontier_props.gdshader")
+   material.set_shader_parameter("sheet",picture(key))
+   material.set_shader_parameter("plants",key=="nao_flora")
+   material.set_shader_parameter("cliffs",key=="nao_cliff")
+   material.render_priority=1 if key=="nao_flora" else -1
+   node.material_override=material
+   g.world.add_child(node)
+   continue
+  if key=="inlay":
+   material.shader=preload("res://shaders/inlay.gdshader")
+   material.render_priority=-3
+   node.material_override=material
+   g.world.add_child(node)
+   continue
   material.shader=preload("res://shaders/field_props.gdshader")
-  var type=["shadow","flora","trees","pavilion","garden","houses","dojo","market","goods","river","rooms","edo","depths","wares","bark","well"].find(key)
+  var type=["shadow","flora","trees","pavilion","garden","houses","dojo","market","goods","river","rooms","edo","depths","wares","bark","well","chapter_scenery","furnish"].find(key)
+  if key=="scrolls":type=10
+  if key=="beds":type=18
+  if key=="sanctuary":type=19
+  if key=="hall_relics":type=20
   material.set_shader_parameter("kind",type)
   if type in [5,6]:material.set_shader_parameter("entrances",picture("entrances"))
   material.set_shader_parameter("cold",detail.cold)

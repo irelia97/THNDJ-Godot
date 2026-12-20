@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>直江津镇 · 餐厅与北广场</title>
+<style>
+body{background:#201c1b;color:#ffeecf;font:16px/1.6 system-ui;margin:2em auto;width:min(1120px,95vw)}header,nav,article{display:flex;align-items:center;gap:1em;flex-wrap:wrap}h1{font:600 clamp(22px,3vw,34px) serif}button,a{font:inherit;color:inherit;border:1px solid #75604b;border-radius:6px;background:#3d322a;padding:6px 12px;cursor:pointer}button[aria-pressed=true]{background:#eec984;color:#231d19}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}figure{margin:0}figure img{width:100%;display:block}figcaption,p{color:#e2c5a2;padding:12px 0}article{justify-content:space-around;background:#4e4237;border-radius:10px;padding:15px}article figure{text-align:center}article i{width:148px;height:222px;background-size:400% 400%;display:block}article img{max-width:180px}
+</style><header><h1>直江津镇 · 餐厅与北广场</h1><a href="地图实机对比.html">其他地图</a></header>
+<nav><button>餐厅</button><button>套房</button><button>北广场</button></nav>
+<main><figure><figcaption>原地图</figcaption><img alt="原地图"></figure><figure><figcaption>高清重绘</figcaption><img alt="重绘底图"></figure></main>
+<p>点击底图查看原尺寸。此处仅展示地图素材，游戏中的角色、招募横幅文字和交互物件由引擎另行绘制。</p>
+<header><h2>人物行走图</h2><nav><button>正面</button><button>侧面</button><button>背面</button></nav></header>
+<article></article>
+<script>
+const tabs=document.querySelectorAll('nav'),show=(n,i)=>[...tabs[n].children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+function place(i){
+ show(0,i)
+ const paths=['assets/'+(43+i),'art/field/'+['hall43','hall44','square45'][i]]
+ document.querySelectorAll('main img').forEach((im,j)=>{im.src='../../'+paths[j]+(j?'.webp':'.png');im.style.cursor='zoom-in';im.onclick=()=>window.open(im.src,'_blank','noopener')})
+}
+for(const [n,label] of [['梅莉','梅莉'],['莲子','莲子'],['天子','天子'],['134-Butler01','管家'],['001-Fighter01','战士'],['通用-学生','学生']]){
+ const f=document.createElement('figure')
+ f.innerHTML='<i></i><figcaption>'+label+'</figcaption>'
+ f.firstChild.style.backgroundImage='url("../../verification/reports/cast-c'+n+'.png")'
+ document.querySelector('article').append(f)
+}
+function face(i){show(1,i);document.querySelectorAll('i').forEach(el=>el.style.backgroundPosition='0 '+[0,100/3,100][i]+'%')}
+for(let n=0;n<2;n++)[...tabs[n].children].forEach((b,i)=>b.onclick=()=>[place,face][n](i))
+place(0);face(0)
+</script></html>

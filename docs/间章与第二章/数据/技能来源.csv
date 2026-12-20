@@ -1,0 +1,175 @@
+﻿对象,名称,技能ID,来源,等级或条件
+角色3,藤原 妹红,1,职业学习候选,1
+角色3,藤原 妹红,2,职业学习候选,2
+角色3,藤原 妹红,3,职业学习候选,5
+角色3,藤原 妹红,4,职业学习候选,10
+角色3,藤原 妹红,5,职业学习候选,12
+角色3,藤原 妹红,7,职业学习候选,17
+角色3,藤原 妹红,8,职业学习候选,23
+角色3,藤原 妹红,9,职业学习候选,27
+角色3,藤原 妹红,10,职业学习候选,30
+角色3,藤原 妹红,11,职业学习候选,35
+角色3,藤原 妹红,12,职业学习候选,40
+角色3,藤原 妹红,13,职业学习候选,50
+角色3,藤原 妹红,34,职业学习候选,2
+角色4,蓬莱山 辉夜,16,职业学习候选,1
+角色4,蓬莱山 辉夜,22,职业学习候选,5
+角色4,蓬莱山 辉夜,23,职业学习候选,6
+角色4,蓬莱山 辉夜,25,职业学习候选,9
+角色4,蓬莱山 辉夜,27,职业学习候选,13
+角色4,蓬莱山 辉夜,29,职业学习候选,17
+角色4,蓬莱山 辉夜,31,职业学习候选,22
+角色4,蓬莱山 辉夜,33,职业学习候选,50
+角色5,魂魄 妖梦,37,职业学习候选,1
+角色5,魂魄 妖梦,38,职业学习候选,1
+角色5,魂魄 妖梦,39,职业学习候选,1
+角色5,魂魄 妖梦,40,职业学习候选,47
+角色5,魂魄 妖梦,41,职业学习候选,52
+角色5,魂魄 妖梦,42,职业学习候选,60
+角色6,比那名居天子,70,职业学习候选,1
+角色6,比那名居天子,71,职业学习候选,1
+角色6,比那名居天子,72,职业学习候选,1
+角色6,比那名居天子,73,职业学习候选,1
+角色6,比那名居天子,75,职业学习候选,50
+角色6,比那名居天子,76,职业学习候选,50
+角色7,永江 衣玖,57,职业学习候选,1
+角色7,永江 衣玖,58,职业学习候选,1
+角色7,永江 衣玖,59,职业学习候选,1
+角色7,永江 衣玖,60,职业学习候选,1
+角色7,永江 衣玖,61,职业学习候选,1
+角色7,永江 衣玖,62,职业学习候选,50
+角色7,永江 衣玖,63,职业学习候选,50
+角色8,宇佐见 莲子,83,职业学习候选,1
+角色8,宇佐见 莲子,84,职业学习候选,10
+角色9,梅莉,85,职业学习候选,1
+角色10,梅莉,89,职业学习候选,50
+角色10,梅莉,91,职业学习候选,1
+角色10,梅莉,92,职业学习候选,8
+角色10,梅莉,93,职业学习候选,13
+角色10,梅莉,94,职业学习候选,17
+角色10,梅莉,95,职业学习候选,20
+角色10,梅莉,96,职业学习候选,50
+角色10,梅莉,97,职业学习候选,53
+角色10,梅莉,98,职业学习候选,56
+角色10,梅莉,99,职业学习候选,60
+角色10,梅莉,100,职业学习候选,70
+敌人23,毛玉,305,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":305,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人23,毛玉,301,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":301,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人24,沙行蝎,334,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":334,""_type"":""RPG::Enemy::Action""}"
+敌人25,沙行蛇,336,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":336,""_type"":""RPG::Enemy::Action""}"
+敌人26,沙漠吸血蝠,335,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":335,""_type"":""RPG::Enemy::Action""}"
+敌人27,旅行商少女,302,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":302,""_type"":""RPG::Enemy::Action""}"
+敌人28,究极魔兽？,337,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":337,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人28,究极魔兽？,338,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":338,""_type"":""RPG::Enemy::Action""}"
+敌人28,究极魔兽？,339,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":339,""_type"":""RPG::Enemy::Action""}"
+敌人28,究极魔兽？,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":300,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人29,黄铜坚甲兽,340,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":340,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人30,刀疤老大,342,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":342,""_type"":""RPG::Enemy::Action""}"
+敌人31,双刀杰比西斯,341,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":341,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人32,妖鬼亚洛尼洛,342,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":342,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人32,妖鬼亚洛尼洛,343,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":343,""_type"":""RPG::Enemy::Action""}"
+敌人33,蛇妖杜丽梅尔,336,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":336,""_type"":""RPG::Enemy::Action""}"
+敌人33,蛇妖杜丽梅尔,344,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":344,""_type"":""RPG::Enemy::Action""}"
+敌人34,鸦之堕天使菲娜,345,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":345,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人34,鸦之堕天使菲娜,346,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":346,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人34,鸦之堕天使菲娜,347,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":347,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人34,鸦之堕天使菲娜,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":300,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人37,星熊勇仪,350,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":350,""_type"":""RPG::Enemy::Action""}"
+敌人37,星熊勇仪,349,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":349,""_type"":""RPG::Enemy::Action""}"
+敌人37,星熊勇仪,348,敌方行动,"{""basic"":0,""condition_hp"":80,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":348,""_type"":""RPG::Enemy::Action""}"
+敌人37,星熊勇仪,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":300,""_type"":""RPG::Enemy::Action""}"
+敌人36,伊吹萃香,352,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":352,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人36,伊吹萃香,351,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":351,""_type"":""RPG::Enemy::Action""}"
+敌人36,伊吹萃香,353,敌方行动,"{""basic"":0,""condition_hp"":60,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":353,""_type"":""RPG::Enemy::Action""}"
+敌人36,伊吹萃香,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":300,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人35,小鬼萃香,352,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":352,""_type"":""RPG::Enemy::Action""}"
+敌人35,小鬼萃香,351,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":351,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人35,小鬼萃香,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":300,""_type"":""RPG::Enemy::Action""}"
+敌人38,鬼神,356,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":5,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":3,""skill_id"":356,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人38,鬼神,354,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":354,""_type"":""RPG::Enemy::Action""}"
+敌人38,鬼神,358,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":358,""_type"":""RPG::Enemy::Action""}"
+敌人38,鬼神,357,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":357,""_type"":""RPG::Enemy::Action""}"
+敌人38,鬼神,359,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":0,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":10,""condition_level"":1,""skill_id"":359,""_type"":""RPG::Enemy::Action""}"
+敌人38,鬼神,359,敌方行动,"{""basic"":0,""condition_hp"":50,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":359,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人38,鬼神,355,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":5,""kind"":1,""condition_switch_id"":721,""condition_turn_a"":3,""skill_id"":355,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人38,鬼神,355,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":711,""condition_turn_a"":0,""skill_id"":355,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人40,巴菲迪,361,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":7,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":1,""condition_level"":1,""skill_id"":361,""_type"":""RPG::Enemy::Action""}"
+敌人40,巴菲迪,327,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":327,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人40,巴菲迪,362,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":362,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人40,巴菲迪,363,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":363,""_type"":""RPG::Enemy::Action""}"
+敌人40,巴菲迪,364,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":364,""_type"":""RPG::Enemy::Action""}"
+敌人40,巴菲迪,364,敌方行动,"{""basic"":0,""condition_hp"":25,""rating"":6,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":364,""_type"":""RPG::Enemy::Action""}"
+敌人40,巴菲迪,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":300,""_type"":""RPG::Enemy::Action""}"
+敌人83,「四十大盗」,437,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":5,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":1,""skill_id"":437,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人83,「四十大盗」,436,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":436,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人83,「四十大盗」,435,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":5,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":3,""condition_level"":1,""skill_id"":435,""_type"":""RPG::Enemy::Action""}"
+敌人83,「四十大盗」,435,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":2,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":435,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人82,佣兵,434,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":434,""_type"":""RPG::Enemy::Action""}"
+敌人84,邪剑·噬魂,438,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":438,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人84,邪剑·噬魂,439,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":439,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人84,邪剑·噬魂,440,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":440,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人84,邪剑·噬魂,440,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":5,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":4,""skill_id"":440,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人120,勇者少女E,504,敌方行动,"{""basic"":0,""condition_hp"":70,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":504,""_type"":""RPG::Enemy::Action""}"
+敌人120,勇者少女E,505,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":6,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":1,""skill_id"":505,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人120,勇者少女E,503,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":503,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人120,勇者少女E,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":300,""_type"":""RPG::Enemy::Action""}"
+敌人121,勇者少年J,506,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":506,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人121,勇者少年J,507,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":507,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人121,勇者少年J,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":3,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":300,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人122,勇者少女A,491,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":491,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人122,勇者少女A,430,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":430,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人122,勇者少女A,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":300,""_type"":""RPG::Enemy::Action""}"
+敌人124,勇者少年Y,487,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":487,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人124,勇者少年Y,421,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":421,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人124,勇者少年Y,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":300,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人123,勇者少女L,504,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":504,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人123,勇者少女L,425,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":6,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":1,""skill_id"":425,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人123,勇者少女L,463,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":463,""_type"":""RPG::Enemy::Action""}"
+敌人123,勇者少女L,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":300,""_type"":""RPG::Enemy::Action""}"
+敌人125,勇者爷爷M,509,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":509,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人125,勇者爷爷M,442,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":442,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人125,勇者爷爷M,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":300,""_type"":""RPG::Enemy::Action""}"
+敌人126,勇者少年F,488,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":488,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人126,勇者少年F,508,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":508,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人126,勇者少年F,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":300,""_type"":""RPG::Enemy::Action""}"
+敌人127,勇者少女U,504,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":504,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人127,勇者少女U,505,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":6,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":1,""condition_level"":1,""skill_id"":505,""_type"":""RPG::Enemy::Action""}"
+敌人127,勇者少女U,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":4,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":300,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人128,勇者狗,450,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":450,""_type"":""RPG::Enemy::Action""}"
+敌人128,勇者狗,445,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":445,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人129,水桥帕露西,511,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":511,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人129,水桥帕露西,512,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":512,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人129,水桥帕露西,510,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":510,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人129,水桥帕露西,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":2,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":300,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人130,怨灵使魔,513,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":513,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人175,幽能追踪者,615,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":615,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人175,幽能追踪者,614,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":614,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人175,幽能追踪者,300,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":2,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":300,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人176,乖巧的少女？？？,294,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":294,""_type"":""RPG::Enemy::Action""}"
+敌人194,比那名居天子,650,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":650,""_type"":""RPG::Enemy::Action""}"
+敌人194,比那名居天子,651,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":651,""_type"":""RPG::Enemy::Action""}"
+敌人194,比那名居天子,649,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":649,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人194,比那名居天子,649,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":10,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":5,""condition_level"":1,""skill_id"":649,""_type"":""RPG::Enemy::Action""}"
+敌人194,比那名居天子,648,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":648,""_type"":""RPG::Enemy::Action""}"
+敌人194,比那名居天子,297,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":297,""_type"":""RPG::Enemy::Action""}"
+敌人193,永江衣玖,652,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":652,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人193,永江衣玖,653,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":653,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人193,永江衣玖,653,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":10,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":5,""skill_id"":653,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人193,永江衣玖,647,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":9,""condition_turn_b"":8,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":10,""skill_id"":647,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人193,永江衣玖,647,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":647,""_type"":""RPG::Enemy::Action""}"
+敌人193,永江衣玖,654,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":654,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人193,永江衣玖,60,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":10,""condition_turn_b"":10,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":1,""skill_id"":60,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人423,沙行暴龙,1091,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":1091,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人423,沙行暴龙,1094,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":1094,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人423,沙行暴龙,1092,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":1092,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人423,沙行暴龙,297,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":297,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人424,奈亚蛇神,1093,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":1093,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人424,奈亚蛇神,1095,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":1095,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人424,奈亚蛇神,1096,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":1096,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人424,奈亚蛇神,1097,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":1097,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人424,奈亚蛇神,295,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""skill_id"":295,""condition_level"":1,""_type"":""RPG::Enemy::Action""}"
+敌人425,魔人,1098,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":1098,""_type"":""RPG::Enemy::Action""}"
+敌人425,魔人,1099,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":1099,""_type"":""RPG::Enemy::Action""}"
+敌人425,魔人,1100,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":1100,""_type"":""RPG::Enemy::Action""}"
+敌人425,魔人,1101,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":5,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":1101,""_type"":""RPG::Enemy::Action""}"
+敌人425,魔人,295,敌方行动,"{""basic"":0,""condition_hp"":100,""rating"":1,""condition_turn_b"":1,""kind"":1,""condition_switch_id"":0,""condition_turn_a"":0,""condition_level"":1,""skill_id"":295,""_type"":""RPG::Enemy::Action""}"

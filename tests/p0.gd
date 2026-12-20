@@ -33,6 +33,8 @@ func run():
   g.title.choice=0
   g.title.ticks=88
   g.key(KEY_ENTER)
+  assert(g.mode=="difficulty" and g.difficulty.selected==1)
+  g.key(KEY_ENTER)
   assert(g.mode=="intro" and not g.intro.flow.has("prompt"))
   assert(g.intro.hint>0 and g.intro.layers.size()>0)
   g.intro.hold_skip(true,.45)
@@ -169,6 +171,8 @@ func run():
  g.mode="title"
  g.title.choice=0
  g.title.ticks=88
+ g.key(KEY_ENTER)
+ assert(g.mode=="difficulty" and g.difficulty.selected==1)
  g.key(KEY_ENTER)
  assert(not g.intro.skipping)
  for tick in 10000:

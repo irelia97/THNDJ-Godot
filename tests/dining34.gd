@@ -77,7 +77,10 @@ func run():
      b.elapsed=(scene.start+tick)/40.
      b.update_fx(g.hud)
     g.muted=true
-    assert(heard.count([35,"fx_a攻击-剑-重-002.wav"])==1,str(heard))
+    # Retimed cues are reported relative to the start of the whole move.
+    var finisher="fx_054-Cannon03.ogg"
+    var frame=int((scene.hits[-1]-b.hit_audio.onset(finisher,150))/2.)
+    assert(heard.count([frame,finisher])==1,str(heard))
     print("Single finisher cue OK ",heard)
    assert(scene.dash and scene.points.size()==3)
    for tick in [20,scene.hits[0]+2,scene.hits[-1]+2]:

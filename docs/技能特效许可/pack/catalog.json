@@ -1,0 +1,194 @@
+{
+  "DefaultImpact": {
+    "source": {
+      "repo": "llamacademy/bullet-impacts",
+      "sha": "09481a3111a01313ca73d44254f273d52f32a480"
+    },
+    "path": "Assets/Default Impact.prefab",
+    "layers": [
+      {
+        "original_layer": 0,
+        "name": "Default Impact",
+        "removed": [],
+        "material": "spark"
+      }
+    ],
+    "original_count": 1
+  },
+  "MetalImpact": {
+    "source": {
+      "repo": "llamacademy/bullet-impacts",
+      "sha": "09481a3111a01313ca73d44254f273d52f32a480"
+    },
+    "path": "Assets/Metal Impact.prefab",
+    "layers": [
+      {
+        "original_layer": 0,
+        "name": "Sparks",
+        "removed": [
+          "TrailModule"
+        ],
+        "material": "spark"
+      },
+      {
+        "original_layer": 1,
+        "name": "Dust",
+        "removed": [
+          "UVModule"
+        ],
+        "material": "smoke"
+      }
+    ],
+    "original_count": 3
+  },
+  "StoneImpact": {
+    "source": {
+      "repo": "llamacademy/bullet-impacts",
+      "sha": "09481a3111a01313ca73d44254f273d52f32a480"
+    },
+    "path": "Assets/Stone Impact.prefab",
+    "layers": [
+      {
+        "original_layer": 0,
+        "name": "ImpactDebris",
+        "removed": [
+          "UVModule"
+        ],
+        "material": "smoke"
+      },
+      {
+        "original_layer": 1,
+        "name": "Dust",
+        "removed": [
+          "UVModule"
+        ],
+        "material": "smoke"
+      }
+    ],
+    "original_count": 3
+  },
+  "AmbientGlow": {
+    "source": {
+      "repo": "FahimKamal/Unity_ParticleEffect_N_VFX",
+      "sha": "3dd10bd8e569f227aaef3091efde1b3ef2938285"
+    },
+    "path": "ParticleEffectsN_VFX/Assets/Particle Effects/FireFlies/Ambient Glow.prefab",
+    "layers": [
+      {
+        "original_layer": 0,
+        "name": "Ambient Glow",
+        "removed": [
+          "RotationBySpeedModule"
+        ],
+        "material": "spark"
+      }
+    ],
+    "original_count": 1
+  },
+  "Fireworks": {
+    "source": {
+      "repo": "FahimKamal/Unity_ParticleEffect_N_VFX",
+      "sha": "3dd10bd8e569f227aaef3091efde1b3ef2938285"
+    },
+    "path": "ParticleEffectsN_VFX/Assets/Particle Effects/FireWorks/Fireworks.prefab",
+    "layers": [
+      {
+        "original_layer": 0,
+        "name": "Brust",
+        "removed": [
+          "CollisionModule",
+          "SubModule",
+          "TrailModule"
+        ],
+        "material": "spark"
+      },
+      {
+        "original_layer": 1,
+        "name": "Sparkles",
+        "removed": [
+          "CollisionModule"
+        ],
+        "material": "spark"
+      },
+      {
+        "original_layer": 2,
+        "name": "Sparkles",
+        "removed": [
+          "CollisionModule"
+        ],
+        "material": "spark"
+      },
+      {
+        "original_layer": 4,
+        "name": "Sparkles (1)",
+        "removed": [
+          "CollisionModule"
+        ],
+        "material": "spark"
+      }
+    ],
+    "original_count": 10
+  },
+  "FogofConstruction": {
+    "source": {
+      "repo": "FahimKamal/Unity_ParticleEffect_N_VFX",
+      "sha": "3dd10bd8e569f227aaef3091efde1b3ef2938285"
+    },
+    "path": "ParticleEffectsN_VFX/Assets/Particle Effects/Fog/Fog of Construction.prefab",
+    "layers": [
+      {
+        "original_layer": 0,
+        "name": "Fog of Construction",
+        "removed": [],
+        "material": "smoke"
+      }
+    ],
+    "original_count": 1
+  },
+  "Smoke": {
+    "source": {
+      "repo": "FahimKamal/Unity_ParticleEffect_N_VFX",
+      "sha": "3dd10bd8e569f227aaef3091efde1b3ef2938285"
+    },
+    "path": "ParticleEffectsN_VFX/Assets/Particle Effects/Smoke/Smoke.prefab",
+    "layers": [
+      {
+        "original_layer": 0,
+        "name": "Smoke",
+        "removed": [],
+        "material": "smoke"
+      }
+    ],
+    "original_count": 1
+  },
+  "Sparks": {
+    "source": {
+      "repo": "FahimKamal/Unity_ParticleEffect_N_VFX",
+      "sha": "3dd10bd8e569f227aaef3091efde1b3ef2938285"
+    },
+    "path": "ParticleEffectsN_VFX/Assets/Particle Effects/Sparks/Sparks.prefab",
+    "layers": [
+      {
+        "original_layer": 0,
+        "name": "Sparks",
+        "removed": [
+          "CollisionModule"
+        ],
+        "material": "spark"
+      },
+      {
+        "original_layer": 1,
+        "name": "Shiny",
+        "removed": [],
+        "material": "spark"
+      },
+      {
+        "original_layer": 2,
+        "name": "Sparks",
+        "removed": [],
+        "material": "spark"
+      }
+    ],
+    "original_count": 3
+  }
+}

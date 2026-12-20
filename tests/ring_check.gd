@@ -41,6 +41,11 @@ func run():
  root.add_child(g)
  DirAccess.remove_absolute(g.SAVE+".device")
  b=g.combat
+ assert(b.hit_label([0,0,123.0,0,123],false,false)=="123")
+ assert(b.hit_label([0,0,"MISS",99,99],false,false)=="MISS")
+ assert(b.hit_label([0,0,-80.0,99.0,89.0],true,false)=="+10")
+ assert(b.hit_label([0,0,-80.0,99.0,99.0],true,true)=="+80")
+ print("Integer battle labels OK")
  g.muted=true
 
  g.set_process(false)
@@ -59,7 +64,10 @@ func run():
  assert(b.ring.steps.is_empty())
  print("Selection before ",b.ring.selected)
  for group in b.db.groups.values():
-  for foe in group:assert(b.ring.cfg.enemy_faces.has(foe.img) or b.ring.cfg.monster_crops.has(foe.img))
+  for foe in group:
+   if foe.img in b.poses.CH2 or foe.img in ["b小蛇.png","b蝎子.png","bS娘.png"]:
+    assert(g.artwork(foe.img).get_image().get_used_rect().has_area(),foe.img)
+   else:assert(b.ring.cfg.enemy_faces.has(foe.img) or b.ring.cfg.monster_crops.has(foe.img),foe.img)
  await photo("p1-battle")
 
  var original_item=g.item
@@ -170,7 +178,7 @@ func run():
  assert(rows.has(["附加状态","黑暗"]) and rows.has(["攻击属性","月"]))
  var dex=princess.dex
  princess.dex=139
- assert(b.ring.detail_rows(princess,skill).has(["命中值（基 / 总）","83 / 85.78"]))
+ assert(b.ring.detail_rows(princess,skill).has(["命中值（基 / 总）","83 / 86"]))
  await photo("ring-detail")
  princess.dex=dex
  for j in 12:b.record_spell(princess,skill,[100+j,0,0,0])
@@ -188,7 +196,7 @@ func run():
  b.ring.tick(.3)
  await photo("ring-bag")
  var team=b.state.team
- var marks=b.ring.layout([[0.,false,true],[.5,false,true],[1.,false,true]],team,304.,661.)
+ var marks=b.ring.layout([[0.,false,true],[.5,false,true],[1.,false,true]],304.,661.)
  assert(marks[0].x==304. and marks[1].x>marks[0].x and marks[2].x==965.)
  g.player_key(KEY_ENTER)
  assert(b.ring.tab=="recipient")
@@ -235,7 +243,24 @@ func run():
  settle_ui()
  b.ring.click(b.ring.node(4))
  assert(g.mode=="battle" and b.ring.tab=="escape")
+ var escape_turn=g.turn
+ await photo("escape-dialog")
+ b.ring.click(b.ring.node(4))
+ g.player_key(KEY_I)
+ assert(b.ring.tab=="escape" and not b.pouch)
+ g.player_key(KEY_RIGHT)
+ assert(b.ring.escape_choice==1)
  g.player_key(KEY_ENTER)
+ assert(b.ring.tab=="wheel" and b.ring.selected==4)
+ g.player_key(KEY_ENTER)
+ g.player_key(KEY_ESCAPE)
+ assert(b.ring.tab=="wheel")
+ g.player_key(KEY_ENTER)
+ g.kit.pointer(b.ring.escape_button(1).get_center())
+ assert(b.ring.tab=="wheel" and g.turn==escape_turn and not b.escaping)
+ g.player_key(KEY_ENTER)
+ assert(b.ring.escape_choice==0)
+ g.kit.pointer(b.ring.escape_button(0).get_center())
  settle_ui()
  b.sync_escape()
  assert(g.mode=="field")
@@ -258,6 +283,8 @@ func run():
  for index in [2,1]:
   g.player_key(KEY_ESCAPE)
   g.field_menu.cursor=index
+  g.player_key(KEY_ENTER)
+  assert(g.mode=="files" and g.slots.writing==(index==2))
   g.player_key(KEY_ENTER)
   assert(g.mode=="field" and FileAccess.file_exists(g.SAVE))
   if index==2:g.cell+=1
@@ -310,7 +337,7 @@ func run():
  b.state.loot.erase(bone)
  assert(g.mode=="field")
  g.player_key(KEY_F)
- assert(g.mode=="pause" and g.field_menu.rows(g).size()==5)
+ assert(g.mode=="pause" and g.field_menu.rows(g).size()==6 and g.field_menu.rows(g)[5]=="角色图鉴")
  await photo("field-archive")
  g.player_key(KEY_I)
  assert(g.mode=="pause")
@@ -389,7 +416,16 @@ func run():
  for key in b.db.groups:
   var n=b.db.groups[key].size()
   if n<2:continue
-  var spots=b.ring.cfg.formations[key]
+  var spots=b.ring.cfg.formations.get(key,[])
+  if spots.is_empty():
+   assert(int(key)>=29,key)
+   var troop=b.state.troop
+   var foes=b.state.foes
+   b.state.troop=int(key)
+   b.state.foes=b.db.groups[key]
+   for i in n:spots.append(b.point(i))
+   b.state.troop=troop
+   b.state.foes=foes
   assert(spots.size()==n)
   for i in n:
    for j in i:
@@ -501,6 +537,11 @@ func run():
    b.update_fx(g.hud)
    assert(b.pose_playing(0))
    var actors=b.slots.filter(func(s):return s.visible)
+   if tick>=track.get("finish_at",track.end_tick):
+    var folded=b.drawings.Q.spell(15,b.body_height(hero),false)
+    assert(actors.size()==1 and actors[0].texture==folded[0])
+    assert((actors[0].position-Vector2(.5-folded[2],-.5)*folded[1]).is_equal_approx(b.body_foot(hero)))
+    continue
    var index=0
    for part in parts:
     if tick<part.at or tick>=part.end_tick:continue
@@ -509,10 +550,15 @@ func run():
      var actor=actors[index]
      index+=1
      var code=int(cell[0])
-     assert(is_equal_approx(actor.position.x,part.pos.x+cell[1]*part.actor_zoom))
+     var x=part.pos.x+cell[1]*part.actor_zoom
+     if code<38 and int(hero.id)==3:
+      var idx=b.poses.CELLS[code]
+      assert(actor.texture==b.poses.pose(b.poses.SHEETS[int(idx/8)],8+idx%8))
+      assert(actor.region_rect.size==actor.texture.get_size())
+     assert(is_equal_approx(actor.position.x,x))
      if code<38:
       assert(actor.texture!=g.artwork(fx.texture))
-      poses[code]=actor.texture
+      poses[code]=[actor.texture,actor.region_rect]
      else:assert(actor.texture==g.artwork(fx.texture))
    assert(actors.size()==index)
   assert(poses.size()==38 and poses.has(33))
@@ -616,9 +662,16 @@ func run():
  b.elapsed=fatal[1]-.001
  b.update_fx(g.hud)
  assert(0 in b.collapse_queue and b.shown_hp(0)>0)
+ var tokens=b.ring.snapshot()
+ var foe_index=b.state.team.size()
+ assert(not tokens[foe_index][2])
+ for snapshot in [tokens,b.ring.steps[0][1]]:
+  assert(b.ring.layout(b.ring.display_row(snapshot),304.,661.).has(foe_index))
+ assert(not tokens[foe_index][2])
  b.elapsed=fatal[1]
  b.update_fx(g.hud)
  assert(b.shown_hp(0)==0 and 0 not in b.collapse_queue)
+ assert(not b.ring.layout(b.ring.display_row(b.ring.steps[0][1]),304.,661.).has(foe_index))
  assert(b.foe_visible(0)==(b.elapsed<b.next_tick()/40.))
  b.elapsed=b.next_tick()/40.
  b.update_fx(g.hud)

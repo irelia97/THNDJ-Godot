@@ -24,6 +24,12 @@ func configure(g):
 
 func tick(g,dt):
  if not maps.has(str(g.map_id)):return
+ if current==69 and g.field_art.road!=null:
+  visible=false
+  if g.world.visible and g.mode not in ["title","intro","battle","win","lost"]:
+   drift+=velocity*dt*g.actions.fps
+  g.field_art.road.set_shader_parameter("drift",drift.x)
+  return
  visible=g.world.visible and g.mode not in ["title","intro","battle","win","lost"]
  if not visible:return
  drift+=velocity*dt*g.actions.fps

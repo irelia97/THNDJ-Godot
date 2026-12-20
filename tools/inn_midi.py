@@ -1,4 +1,4 @@
-"""Render 014-Inn01 with the Windows GM bank used by the original MIDI player."""
+"""Render 014-Inn01 and 006-Defeat02 with the Windows GM bank used by the original MIDI player."""
 import io,wave,mido
 import numpy as np
 import os,struct
@@ -16,7 +16,7 @@ def bank():
     for key,ins in chunks(root[b'lins']):
         info=dict(chunks(ins))
         n,b,p=struct.unpack('<III',info[b'insh'])
-        if b or p not in (8,45):continue
+        if b or p not in (8,45,46,48,73):continue
         for _,r in chunks(info[b'lrgn']):
             row=dict(chunks(r))
             ix=struct.unpack_from('<I',row[b'wlnk'],8)[0]
@@ -57,6 +57,11 @@ def render(blob):
         pos=np.where(pos<start,pos,start+(pos-start)%length)
         sig=np.interp(pos,np.arange(len(data)),data)
         envelope=np.exp(-x*(2.2 if p==8 else 4.8)-np.maximum(0,x-(t-at))*16)
+        # The defeat cue sustains flute and strings, with short harp accents.
+        if p in (46,48,73):
+            attack={46:.004,48:.085,73:.028}[p]
+            decay=1.7 if p==46 else .12
+            envelope=np.minimum(x/attack,1)*np.exp(-decay*x-np.maximum(0,x-(t-at))*12)
         offset=round(at*rate)
         mix[offset:offset+len(x)]+=sig*level*10**(gain/65536/200)*envelope
     # The sequence sends all three channels to the GM reverb bus.

@@ -31,6 +31,10 @@ def world_events(raw,route,fight,pic,put):
  for name in ['035-Switch04','028-Door05']:put(name+'.ogg',read('Audio/SE/'+name+'.ogg'))
  put('18.mp3',read('Audio/BGM/Varestine Castle.mp3'))
  put('17.mp3',read('Audio/BGM/戦い旋律～プラチナ～.mp3'))
+ for number,t in [(22,15),(23,210)]:
+  cue=next(c['parameters'][0] for c in troops[t]['pages'][0]['list'] if c['code']==241)
+  put(f'{number}.mp3',read('Audio/BGM/'+cue['name']+'.mp3'))
+ put('24.mp3',read('Audio/BGS/'+raw[25]['bgs']['name']+'.mp3'))
  intro={}
  for t in (1,2,17,20,27,28):
   for j,p in enumerate(troops[t]['pages']):

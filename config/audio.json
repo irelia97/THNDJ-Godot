@@ -1,5 +1,6 @@
 {
   "tracks": {
+    "2200": {"file":"chronicle.mp3","volume_db":-15,"pitch":1,"loop":true},
     "0": {
       "file": "0.mp3",
       "volume_db": -15,
@@ -126,6 +127,9 @@
       "pitch": 1,
       "loop": true
     },
+    "22": {"file":"22.mp3","volume_db":-15,"pitch":1,"loop":true},
+    "23": {"file":"23.mp3","volume_db":-15,"pitch":1,"loop":true},
+    "24": {"file":"24.mp3","volume_db":-15.91515,"pitch":1,"loop":true},
     "21": {
       "file": "21.mp3",
       "volume_db": -15,
@@ -134,9 +138,20 @@
     }
   },
   "effects": {
+    "se_GM3_1": {"file":"se_GM3_1.wav","pitch":1.0,"volume_db":-5,"loop":false},
+    "se_008-System08": {"file":"se_008-System08.ogg","pitch":1.0,"volume_db":-5,"loop":false},
+    "event_gain": {"file":"006-System06.ogg","volume_db":-1.94,"pitch":1.0,"loop":false},
+    "event_loss": {"file":"equip_se.ogg","volume_db":-1.94,"pitch":1.0,"loop":false},
+    "achievement": {"file":"006-System06.ogg","volume_db":-1.94,"pitch":1,"loop":false},
     "chest": {
       "file": "chest.ogg",
       "volume_db": -13,
+      "pitch": 1,
+      "loop": false
+    },
+    "defeat": {
+      "file": "defeat.wav",
+      "volume_db": -5,
       "pitch": 1,
       "loop": false
     },
@@ -290,6 +305,8 @@
       "volume_db": -6.94,
       "loop": false
     },
+    "learn_se": {"file":"learn_se.wav","pitch":1.0,"volume_db":-6.0,"loop":false},
+    "craft_se": {"file":"craft_se.wav","pitch":1.0,"volume_db":-4.0,"loop":false},
     "enemy_collapse_se": {
       "file": "enemy_collapse_se.ogg",
       "pitch": 1.0,
@@ -458,6 +475,12 @@
       "volume_db": -5.0,
       "loop": false
     },
+    "ward_break": {
+      "file": "ward_break.wav",
+      "pitch": 1.0,
+      "volume_db": -3.0,
+      "loop": false
+    },
     "curtain_lift": {
       "file": "curtain_lift.wav",
       "pitch": 1.0,
@@ -537,16 +560,18 @@
     "22": 3,
     "23": 2,
     "24": 3,
-    "25": 2,
-    "26": 2,
-    "27": 2,
+    "25": -1,
+    "26": -1,
+    "27": -1,
     "28": 3,
-    "29": 1,
+    "29": 20,
+    "30": 20,
     "167": 2,
     "168": 2,
     "169": 2
   },
   "map_default": 1,
+  "map_bgs": {"25":24,"26":24,"27":24},
   "opening_map": 0,
   "forest_ambient": 8,
   "stop_music_ambient": [
@@ -555,12 +580,27 @@
   ],
   "battle": {
     "default": 4,
+    "2": -1,
+    "15": 22,
+    "16": 3,
+    "17": -1,
+    "18": 18,
     "20": 18,
+    "21": -1, "22": -1, "23": -1, "24": -1, "25": -1, "26": -1,
     "27": 17,
-    "28": 19
+    "28": 19,
+    "118": 18,
+    "210": 23
+  },
+  "battle_bgs": {
+    "2": 8, "17": 16,
+    "21": 24, "22": 24, "23": 24, "24": 24, "25": 24, "26": 24
   },
   "battle_gain": {
-    "1": 0.9
+    "1": 0.9, "3": 0.9, "4": 0.9, "5": 0.9, "6": 0.9, "7": 0.9,
+    "8": 0.9, "9": 0.9, "10": 0.9, "11": 0.9, "12": 0.9, "13": 0.9,
+    "14": 0.9, "15": 0.8, "18": 0.9, "19": 0.9,
+    "115": 0.9, "116": 0.9, "117": 0.9
   },
   "battle_se_percent": 70,
   "hero_cues": {

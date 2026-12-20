@@ -12,6 +12,8 @@ for name in sorted(files):
     assert (scale,method,layout)==(2,'neural','isolated-v1')
     original=read(Path('assets')/name)
     enhanced=read(Path('hd_ch1')/target)
+    # Lossless WebP omits the alpha plane when every pixel is opaque.
+    if enhanced.shape[2]==3 and original.shape[2]==4:enhanced=cv.cvtColor(enhanced,cv.COLOR_BGR2BGRA)
     assert enhanced.shape[:2]==(h*scale,w*scale)
     for x,y,tw,th in cells(w,h):
         count+=1

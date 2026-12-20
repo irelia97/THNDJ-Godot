@@ -85,7 +85,8 @@
   "ui/skill_detail_on": "战斗符卡详细属性　开启",
   "ui/skill_detail_off": "战斗符卡详细属性　关闭",
   "ui/pause_archive": "旅途见闻",
-  "ui/teach_speed": "按住 Ctrl 临时加速　按 + / - 调节速度",
+  "ui/teach_status": "按 V 查看状态",
+  "ui/teach_speed": "按 + / - 调节战斗速度　按住 Ctrl 临时加速",
   "ui/teach_header": "自由行动",
   "ui/teach_keys": "按 Q 切换领队，按 M 显示或收起小地图。方向键或 WASD 移动。\n按 C 打开队伍菜单，左右切换标签，回车或向下进入。\n按 F 查看旅途见闻，按 L 翻阅过往对话，对话中也可查看。\n按 Esc 逐级返回，自由行动时按 Esc 暂停游戏。",
   "ui/item_recipient": "选择使用对象",
@@ -99,6 +100,7 @@
   "ui/history": "过往对话",
   "ui/history_empty": "还没有对话记录",
   "ui/pause_title": "返回标题页",
+  "ui/loaded": "已读取存档",
   "ui/pause_load": "读取",
   "ui/pause_save": "存档",
   "ui/pause_options": "选项",
@@ -106,5 +108,5 @@
   "ui/pause_cancel": "取消",
   "ui/pause_back": "返回",
   "ui/pause_pause": "游戏暂停",
-  "ui/pause_credits": "东方年代记　双姬蓬莱物语\n原作　橙色风铃\nMOD 8.13fix　HD-2D 版"
+  "ui/pause_credits": "东方年代记　双姬蓬莱物语\n原作　橙色风铃\nMOD 8.13fix　Godot高清版"
 }

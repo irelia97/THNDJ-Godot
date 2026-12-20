@@ -14,8 +14,11 @@ func entrance_sound(origin,destination,fallback):
 
 func vendors(g):
  if not river:return
- for row in [[31,17,"c日系-路人乙.png"],[63,36,"c日系-御姐.png"],[49,26,"c日系-妹抖.png"]]:
-  var node=g.actor(row[2],int(row[0]+row[1]*g.m.w))
+ for row in [[31,17,"c日系-路人乙.png","003/901/1"],[63,36,"c日系-御姐.png","003/902/1"],[49,26,"c日系-妹抖.png","003/903/1"]]:
+  var cell=int(row[0]+row[1]*g.m.w)
+  var node=g.actor(row[2],cell)
+  node.set_meta("stall_counter",cell+int(g.m.w))
+  g.npcs.append([cell,row[3],node])
   node.name="StallVendor"+str(row[0])
   node.get_child(0).hide()
   var sprite=node.get_child(1)
@@ -51,7 +54,7 @@ const EAST_EDGE=[
 
 const GOODS={726:0,727:1,718:2,454:3,444:4}
 var river=false
-const RIVER_TILES=[456,457,458,464,465,466,472,473,474,672,673,674,680,681,682,688,689,690,696,697,698,734,735,742,743]
+const RIVER_TILES=[441,442,443,449,450,451,456,457,458,464,465,466,472,473,474,672,673,674,680,681,682,688,689,690,696,697,698,734,735,742,743]
 var stock=[]
 var cleared={}
 var doors
@@ -59,7 +62,7 @@ var bounds=Vector2.ZERO
 
 func door_texture():
  if doors==null:
-  var src=Image.load_from_file("res://art/field/doors.png")
+  var src=preload("res://scripts/hd_image.gd").art("res://art/field/doors.png")
   var frames=Image.create(768,768,false,Image.FORMAT_RGBA8)
   src.convert(Image.FORMAT_RGBA8)
   src.resize(384,384,Image.INTERPOLATE_LANCZOS)
@@ -124,6 +127,7 @@ func prepare(id,width,cells):
 
 func draw(art,id):
  if river:
+  art.quad("river",3,Vector2(37.5,2.35),1.65,2.5,1.,.86,0.)
   art.quad("shadow",0,Vector2(43.5,34.3),8.5,1.9,.61)
   art.quad("river",0,Vector2(43.5,33.92),7.2,2.71)
   art.quad("shadow",0,Vector2(34.7,32.3),3.7,1.48,.55)
@@ -161,5 +165,5 @@ func draw(art,id):
    if idx==3:w=2.65
   art.quad("shadow",0,foot+Vector2(.14,.42),w*1.2,1.85,.64)
   var interior=rec[6] if rec.size()>6 else -1
-  art.quad(key,idx,foot,w,h,.55 if id==24 else 1.,.86,-1.,ENTRANCES.get(interior,-1))
+  art.quad(key,idx,foot,w,h,.55 if id==24 else 1.,.86,-1.,interior)
 

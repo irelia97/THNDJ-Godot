@@ -57,16 +57,22 @@ func run():
  img.fill(Color.BLUE)
  assert(img.save_png(hd+"test.png")==OK)
  var table=JSON.parse_string(FileAccess.get_file_as_string("res://assets/lines_zh.json"))
+ var extra=JSON.parse_string(FileAccess.get_file_as_string("res://verification/reports/original/chapter_lines.json"))
  var count=0
  for r in g.route:
   for i in r[4].size():
    var row=r[4][i]
+   if not row[0] is String:continue
    var key=g.texts.line_id(r[5],r[4],i)
    if row[0]=="say":
-    assert(table.get(key)==row[1][1].replace("\\","").trim_suffix("t"),str([r[5],i,key]))
+    var body=row[1][1]
+    if extra.has(key):assert(extra[key]==body)
+    else:assert(table.get(key)==g.dialogue.color_code.sub(body,"",true).replace("\\","").trim_suffix("t"),str([r[5],i,key]))
     count+=1
    if row[0]=="pick":
-    for j in row[1].size():assert(table[key+"/"+str(j)]==row[1][j])
+    for j in row[1].size():
+     var option=key+"/"+str(j)
+     assert(extra.get(option,table.get(option))==row[1][j])
  print("Localized rows OK ",count)
  g.town.init_state()
  g.enter(0)

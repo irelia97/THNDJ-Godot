@@ -12,14 +12,14 @@ const FIRE={
 }
 # Branch held close, lifted, directed, opened. Early costume stays on its own sheet.
 const MOON={
- 15:[0,1,[2,3],1,18,19],16:[0,3,[1],3,0,23],17:[0,1,[3,2],1,20,36],
+ 15:[0,1,[2,3],1,18,19],16:[0,1,[3,2],1,20,36],17:[0,1,[3,2],1,20,36],
  22:[3,2,[0],0,0,0],23:[0,1,[2,3,2],1,27,14],25:[0,1,[3],0,0,0],
  27:[3,1,[0],3,0,12],29:[0,1,[3],1,12,26],31:[0,3,[1,2,3],1,17,46],
  33:[0,2,[1],3,11,34],48:[0,1,[3,2],1,35,47]
 }
 const BLADE={
  37:[0,0,[2,3,2,3],0,-75,0],39:[0,1,[3,2,1,3,2,3,1,2],0,-83,21],
- 40:[0,0,[1],0,0,0],41:[0,0,[2],0,33,0],42:[0,1,[3,2,1],0,92,58]
+ 40:[0,0,[1],0,0,0],41:[0,0,[2],0,33,0],42:[0,1,[3,2],0,0,0]
 }
 # Director: hand on hilt, overhead, thrust, sword at rest. No unarmed spell frames.
 const DIRECTOR={
@@ -40,7 +40,7 @@ const FOES={
 var frames=[]
 func sheet_pose(row,col):
  if frames.is_empty():
-  var sheet=Image.load_from_file("res://art/battle/spell_poses.png")
+  var sheet=preload("res://scripts/hd_image.gd").art("res://art/battle/spell_poses.png")
   for box in [Rect2i(55,60,271,286),Rect2i(390,10,280,336),Rect2i(710,84,355,262),Rect2i(1095,26,346,320),
               Rect2i(96,391,243,309),Rect2i(412,369,248,331),Rect2i(663,403,405,297),Rect2i(1095,406,330,294)]:
    var tile=sheet.get_region(box)
@@ -55,6 +55,7 @@ func score(b,a,id):
    1,3:return FIRE.get(id)
    2,4:return MOON.get(id)
    5:return BLADE.get(id)
+ elif id==302 and b.opponents.handles(a):return [0,1,[2],3,0,0]
  elif a.img=="b幽幽子.png":return DIRECTOR.get(id)
  elif a.img=="b妖梦.png":
   return BLADE.get(id-272)
@@ -77,12 +78,20 @@ func bind(b,first,f):
 
 func performing(f,a):
  if f==null:return false
+ if f.get("vehicle",false) or f.get("articulated",false) or f.get("review",false) or f.get("solo",false):return is_same(f.actor,a)
  if f.dash:return is_same(f.actor,a)
  for entry in f.get("cast_list",[]):
   if is_same(entry[0],a):return true
  return false
 
 func sprite(b,a,n,height):
+ if a.actor:
+  match int(a.id):
+   4:return b.drawings.frame(4,b.drawings.MOON[n],height)
+   5:return b.drawings.frame(5,b.drawings.BLADE[n],height)
+ elif b.opponents.handles(a):return b.opponents.sample(a,b.opponents.ATTACK[int(a.id)][n],height)
+ elif a.img=="b妖梦.png":return b.drawings.frame(5,b.drawings.BLADE[n],height,true)
+ elif a.img=="b幽幽子.png":return b.lights.director.sample(b.lights.director.ATTACK[n],height)
  var pivot=.5
  var tex
  var flip=false
@@ -105,7 +114,6 @@ func sprite(b,a,n,height):
   tex=b.poses.enemy(a.img,n)
   if int(a.id)==8 and a.img=="b史莱姆.png":tex=b.g.hue_variant(tex,240)
   scale_factor=b.foe_scale(a)
-  if a.img=="b幽幽子.png" and n==2:pivot=.31
  return [tex,tex.get_size()*scale_factor,pivot,flip,Rect2()]
 
 func paint(h,s,p,tint):
@@ -116,8 +124,28 @@ func paint(h,s,p,tint):
  else:h.draw_texture_rect(s[0],rect,false,tint)
 
 func draw(b,h,f):
+ if f.get("vehicle",false):
+  b.lights.review.vehicle(b,h,f,b.elapsed*40.-f.start)
+  return
+ if f.get("articulated",false):
+  b.lights.review.choreo.draw(b,h,f,b.elapsed*40.-f.start,b.lights.review)
+  return
+ if f.get("solo",false):
+  b.lights.review.cast_party(b,h,f,b.elapsed*40.-f.start)
+  return
+ if f.get("review",false):return
  if f.get("iaido",false) or f.get("director",false):return
  for entry in f.get("cast_list",[]):perform(b,h,f,entry[0],entry[1])
+
+# Moonlight strikes independently of the caster. Keep a single silhouette through every hit.
+func moon_cast(f,t):
+ var first=float(f.hits[0])
+ var length=f.end-f.start
+ var release=minf(f.hits[-1]+5.,length-5.)
+ var land=smoothstep(release,minf(length,release+18.),t)
+ var rise=smoothstep(0.,maxf(1.,first*.86),t)
+ var pose=0 if t<first*.3 else 1 if rise<1. or land>0. else 3
+ return [pose,Vector2(-20.,-36.)*rise*(1.-land)]
 
 func perform(b,h,f,a,plan):
  var home=b.body_foot(a)
@@ -148,6 +176,49 @@ func perform(b,h,f,a,plan):
  var length=f.end-f.start
  var first=float(f.hits[0])
  var last=float(f.hits[-1])
+ if a.actor and f.id==35:
+  b.lights.review.kindle(b,h,f,t,home,height)
+  return
+ if f.id==302 and b.opponents.handles(a):
+  # The original overhead chests appear at release, before the two contacts.
+  var pose=0 if t<4. else 1 if t<11. else 2 if t<19. else 3 if t<23. else 4 if t<30. else 5 if t<38. else 0
+  b.opponents.draw(h,a,pose,home,height)
+  return
+ if a.actor and f.id==42:
+  var phase=b.lights.contact_fx.satellite_pose(f.hits,t)
+  h.draw_set_transform(home,0.,Vector2(1.,.23))
+  h.draw_circle(Vector2.ZERO,height*.3,Color(.07,.04,.11,.39),true,-1,true)
+  h.draw_set_transform_matrix(Transform2D.IDENTITY)
+  if phase<0:b.drawings.sheathe(h,home,height,false,false,clampf((t-last)/14.,0.,1.))
+  else:b.drawings.draw(h,5,phase,home,height)
+  return
+ if a.actor and f.id==41:
+  # The counter is drawn separately, only when state 169 actually triggers.
+  var rig=b.lights.review.path_rig
+  var focus=rig.sample(5,[[0,0],[32,1,23],[72,2,27],[125,1,30],[152,3,21],[170,0,15]],t)
+  rig.draw(b,h,5,focus,home,height)
+  return
+ if a.actor and f.id in [16,17]:
+  var cast=moon_cast(f,t)
+  h.draw_set_transform(home+Vector2(cast[1].x,0),0.,Vector2(1.,.23))
+  h.draw_circle(Vector2.ZERO,height*.3,Color(.07,.04,.11,.39),true,-1,true)
+  h.draw_set_transform_matrix(Transform2D.IDENTITY)
+  var drift=smoothstep(0.,28.,t)*(1.-smoothstep(last,last+12.,t))
+  var point=home+cast[1]+Vector2(-7.*sin(t*.058),-5.*sin(t*.114))*drift
+  var pose=cast[0]
+  if int(a.id)==4:
+   var rig=b.lights.review.path_rig
+   var arc_pose=rig.sample(4,[[0,0],[first*.27,4,13],[first*.51,7,15],[first-15.,1,14],[first-4.,3,11],[length-1.,0,11]],t)
+   rig.draw(b,h,4,arc_pose,point,height)
+  else:paint(h,sprite(b,a,pose,height),point,Color.WHITE)
+  return
+ if a.actor and f.id==15:
+  var floating=home-Vector2(0.,b.lights.contact_fx.jade_height(f,t))
+  if int(a.id)==4:
+   var rig=b.lights.review.path_rig
+   rig.draw(b,h,4,rig.sample(4,[[0,0],[12,2,10],[first-4.,1,14],[length-.1,0,7]],t),floating,height)
+  else:paint(h,sprite(b,a,1,height),floating,Color.WHITE)
+  return
  var goal=home+Vector2(side*plan[4],0)
  var close=plan[4]<0
  if close:goal=f.points[0][0]+Vector2(side*plan[4],height*.4)
@@ -217,21 +288,70 @@ func perform(b,h,f,a,plan):
  if punch and f.id==3:
   b.lights.phoenix.curse_pose(b,h,a,home,height,t,first)
   return
+ if a.actor and int(a.id)==4 and f.id in [22,27,29,31,33,48]:
+  var route={
+   22:[[0,0],[12,2,9],[29,1,13],[35,3,6],[44,0,9]],
+   27:[[0,0],[24,4,15],[54,7,21],[83,1,18],[92,3,9],[102,0,10]],
+   29:[[0,0],[35,2,22],[73,1,25],[99,3,17],[113,0,13]],
+   31:[[0,0],[14,4,11],[30,1,14],[40,3,10],[62,7,15],[80,3,14],[101,1,16],[119,3,12],[134,0,14]],
+   33:[[0,0],[32,4,19],[69,2,24],[105,7,22],[128,1,16],[139,0,11]],
+   48:[[0,0],[24,2,18],[61,7,25],[94,1,22],[118,3,16],[133,2,12],[142,3,8],[155,0,13]]}
+  var rig=b.lights.review.path_rig
+  rig.draw(b,h,4,rig.sample(4,route[f.id],t),pos,height)
+  return
  var s=sprite(b,a,n,height)
- if f.id in [312,313] and n==2:s[2]=.32
+ if a.actor and int(a.id)==4:
+  if t>=recovery:s=b.drawings.frame(4,b.drawings.SETTLE,height)
+  elif t>=first-6. and t<first:s=b.drawings.frame(4,b.drawings.RELEASE,height)
+  elif t>=wind-6. and t<first-6.:s=b.drawings.frame(4,b.drawings.LOAD_POSE,height)
+ if a.actor and int(a.id)==3 and f.id in [6,10,11,12,13,35,48]:
+  # Keep the long ground combo on the original atlas. Supplement only the
+  # airborne and dedicated finish poses, timed to their contact windows.
+  if t>=recovery and t<recovery+6.:s=b.drawings.frame(3,11,height)
+  elif f.id==11 and t>=first-7. and t<recovery:
+   s=b.drawings.Q.spell(9 if t<first-1. else 10 if index==1 else 11,height,false)
+  elif age>=-1. and age<5.:
+   if f.id==6 and index==3:s=b.drawings.Q.spell(13,height,false)
+   elif f.id==12 and index==4:s=b.drawings.Q.spell(8,height,false)
+   elif f.id==48 and index==1:s=b.drawings.Q.spell(10,height,false)
+   elif f.id==35:s=b.drawings.Q.spell(12,height,false)
+  if f.id==48 and t>=first-54. and t<recovery:s=b.drawings.Q.spell(12,height,false)
+ if f.id in [312,313] and b.opponents.handles(a):
+  var pose=1
+  if f.id==312:
+   if t<first-8.:pose=6 if int(a.id)==11 and t<wind else 1
+   elif t>=recovery:pose=6
+   elif int(a.id)==11:pose=[9,4,3][n-1]
+   else:pose=[2,3,4][n-1]
+  else:
+   if t>=recovery:pose=6
+   elif t>=first:pose=4
+   elif t>=first-6.:pose=5
+   elif t>=first-10.:pose=2
+  if t<5.:pose=b.opponents.LOAD_POSE
+  elif t>=recovery and t<recovery+5.:pose=b.opponents.FINISH
+  s=b.opponents.sample(a,pose,height)
+ if f.id==330 and b.opponents.handles(a):
+  var pose=0 if t>=recovery else 1 if t<first-4. else 3 if index%2==0 else 2
+  if t<6.:pose=b.opponents.LOAD_POSE
+  elif t>=recovery and t<recovery+6.:pose=b.opponents.FINISH
+  h.skin.glow(pos.x,pos.y-height*.65,height*.82,Color(.61,.47,1.,.4*(1.-back)))
+  s=b.opponents.sample(a,pose,height)
+ var spring=0.
+ if f.id in [312,313,326]:
+  var phase=back if back>0. else rush
+  spring=sin(PI*phase)
+  pos.y-=height*(.085 if back>0. else .055)*spring
+  spring*=(-1. if back>0. else 1.)
  if close and move>.02 and move<.98:
   for j in [3,2,1]:
    paint(h,s,pos+(home-goal).normalized()*j*(21. if back==0 else -16.),Color(c,.32-j*.07))
- if f.id==313 and t<first-10.:
-  var sink=smoothstep(0.,first-15.,t)
-  var tex=s[0]
-  var foot=tex.get_height()-50.
-  var drop=24.*sink
-  h.draw_set_transform(pos,0.,Vector2.ONE*b.foe_scale(a))
-  h.draw_texture_rect_region(tex,Rect2(-tex.get_width()*.5,-tex.get_height()+drop,tex.get_width(),foot),Rect2(0,0,tex.get_width(),foot))
-  h.draw_texture_rect_region(tex,Rect2(-tex.get_width()*.5,-50.+drop,tex.get_width(),50.-drop),Rect2(0,foot,tex.get_width(),50.))
-  h.draw_set_transform_matrix(Transform2D.IDENTITY)
- else:paint(h,s,pos,Color.WHITE)
+ var lean=b.lights.review.breath(f,t)
+ var turn=side*(.064*lean.z-.035*lean.y)*lean.x*f.get('force',1.)
+ if f.id in [312,313,326]:turn=turn*.36-side*.14*spring
+ h.draw_set_transform(pos,turn,Vector2.ONE)
+ paint(h,s,Vector2.ZERO,Color.WHITE)
+ h.draw_set_transform_matrix(Transform2D.IDENTITY)
  if not a.actor and a.img=="b幽幽子.png" and n==1:
   var tip=pos+Vector2(37,-height*.94)
   var power=.5+.35*sin(t*.21)
@@ -251,7 +371,7 @@ func perform(b,h,f,a,plan):
  elif f.kind=="sakura":
   for point in f.points:
    if point[1]:b.lights.cut(h,point[0],c,-.58 if index%2==0 else .62,age,115. if f.id==317 else 69.)
- if katana and age>=0. and age<9. and f.id not in [40,300,312,313,317,326]:
+ if katana and f.id not in [41,42] and age>=0. and age<9. and f.id not in [40,300,312,313,317,326]:
   var center=pos-Vector2(0,height*.48)
   var sweep=lerpf(-1.6,1.25,smoothstep(0.,5.,age))
   for j in 12:
@@ -262,3 +382,4 @@ func perform(b,h,f,a,plan):
    var weight=(1.-age/9.)*(1.-j/12.)
    b.lights.streak(h,head,tail,c,3.*weight+.3,weight)
    h.draw_line(head,tail,Color(Color.WHITE,weight),1.4,true)
+

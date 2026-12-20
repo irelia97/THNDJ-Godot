@@ -38,7 +38,7 @@ func run():
    if b.elapsed*40.<track.end_tick:
     var actors=b.slots.filter(func(x):return x.visible and x.texture==b.combo.texture)
     assert(actors.size()==1)
-    seen[actors[0].region_rect.position]=true
+    seen[[actors[0].texture,actors[0].region_rect.position]]=true
    if DisplayServer.get_name()=="headless":continue
    g.hud.queue_redraw()
    await RenderingServer.frame_post_draw
@@ -51,6 +51,8 @@ func run():
   b.elapsed=1.06
   assert(b.recoil(0)<0. and b.recoil(-1)>0. and b.recoil(-2)==0.)
   b.elapsed=1.2
+  assert(b.recoil(0)<0. and absf(b.recoil(0))<10.)
+  b.elapsed=1.33
   assert(b.recoil(0)==0.)
   print("Hit recoil OK ",stage)
   print("Three punches OK ",stage," ",seen.size())

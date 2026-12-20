@@ -151,6 +151,9 @@ console.log(result.size,new Set(result.values()).size)
 
 // Drops with no source miniature. Kept separate from the HD pack's 187 entries.
 const loot=[
+ ['幻想花',6,at(40,42,.64,leaf)+rot(29,l('M30 55Q38 40 30 25','#367445',3))+at(28,27,.86,flower(7,7))+at(28,27,.5,radial(5,()=>path('M32 34Q15 15 32 8Q49 15 32 34','#f8bcff','#863aa5'))+c(32,32,9,gold))+star(46,12,6)+star(13,42)],
+ ['彩虹石',8,rot(-24,path('M7 34Q7 13 32 11Q55 10 56 31Q57 50 34 53Q9 53 7 34Z',glass)+['#ed5685','#ffad49','#fff39b','#63edb6','#6fdcff','#a37df9'].map((color,i)=>l('M10 '+(26+i*3.3)+'Q25 '+(38+i*3.3)+' 38 '+(23+i*3.3)+'T53 '+(23+i*3.3),color,3.6)).join('')+l('M15 22Q20 15 34 16',white,2.8))+star(43,18,8)+star(23,40,4)],
+ ['温热的内裤',7,path('M7 17Q32 24 57 17L54 28Q42 29 37 47H27Q22 29 10 28Z')+l('M9 22Q32 29 55 22M13 26Q25 30 29 44M51 26Q39 30 35 44',white,2)+path('M32 24Q17 13 23 29L32 25Q47 34 41 19Z','#fff0ed')+c(32,24,2,gold)],
  ['看似无用的魔兽骨头',10,rot(43,path('M25 19C6 18 17 1 32 11C47 1 58 18 39 19V45C58 46 47 63 32 53C17 63 6 46 25 45Z')+l('M28 20V44M21 13L25 12',white,2)+l('M38 28L32 31L36 34',ink,1.4))],
  ['原始黑曜石',15,path('M10 46L15 21L34 7L48 16L55 43L35 55Z')+path('M15 21L32 24L35 55L10 46Z','#292240')+l('M15 21L34 8L32 24L48 16M32 24L55 43',silver,1.5)+star(30,20)],
  ['五彩石',6,gem+['#ef5859','#ffce46','#7dd762','#57d8ef','#b384fa'].map((v,j)=>rot(j*72,path('M32 32L23 19L41 19Z',v,white,.7))).join('')+star(32,32)],

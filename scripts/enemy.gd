@@ -259,6 +259,7 @@ func run(b,mob):
   var first=b.tracks.size()
   b.queue_track(fx,start,b.unit_fx_anchor(fx,mob),true,true,mob)
   b.lights.bind(b,first,mob,[mob],skill,start,0,0,[])
+  if not b.g.hd.is_empty():b.hit_audio.bind(b,first,b.events.size(),skill,mob)
   b.motion.bind(b,first,b.tracks[first].get("light"))
   b.common(16,0)
   return b.g.texts.text("enemy_skill/%d"%action.skill_id,skill.name)

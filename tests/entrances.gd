@@ -18,17 +18,68 @@ func run():
  g.title.hide()
  setup(7,6)
  g.mode="field"
+ g.hud.skin.bind(g.hud)
+ for row in [[31,19,"003/901/1"],[63,38,"003/902/1"],[49,28,"003/903/1"]]:
+  g.town.place(3,row[0],row[1])
+  g.player.get_child(1).frame=12
+  g.camera(true)
+  g.player_key(KEY_ENTER)
+  assert(g.mode=="read" and g.reading_event==row[2],str([row,g.cell,g.mode,g.reading_event]))
+  g.dialogue.sync(g)
+  g.dialogue.full=true
+  assert(g.hud.skin.speaker(g.reading[0][0])==g.world.get_node("StallVendor"+str(row[0])))
+  await photo("stall-"+str(row[0]))
+  g.key(KEY_ENTER)
+  g.dialogue.sync(g)
+  g.key(KEY_ENTER)
+  assert(g.mode=="field" and g.kit.review(row[2]).size()==2)
+ print("Market conversations OK")
+ for row in [[10,24,10,3,"010/10/1"],[10,24,10,4,"010/10/2"],[19,13,19,12,"019/7/2"],[19,16,19,12,"019/9/2"],[19,16,19,22,"019/9/4"]]:
+  b.state.variables["25"]=row[3]
+  b.state.flags["29"]=1
+  g.town.place(row[0],row[1],row[2],8)
+  g.player_key(KEY_ENTER)
+  assert(g.mode=="read" and g.reading_event==row[4],str([row,g.mode,g.reading_event]))
+  g.key(KEY_ESCAPE)
+  assert(g.mode=="field")
+ print("Restaurant and dojo conversation pages OK")
+ setup(7,6)
+ g.mode="field"
  for rec in [[3,56,15,"north"],[3,56,26,"south"],[3,32,19,"umbrella"],[5,6,4,"lattice"],[5,14,9,"east"],[5,29,15,"home"]]:
   g.town.place(rec[0],rec[1],rec[2])
   g.camera(true)
   if rec[0]==3:
    for x in [31,49,63]:assert(g.world.has_node("StallVendor"+str(x)))
   await photo("entry-"+rec[3])
+  if not original:
+   for key in ["houses","dojo"]:
+    if not g.world.has_node("Field_"+key):continue
+    var mesh=g.world.get_node("Field_"+key).mesh
+    var ids=mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+    for rec_building in g.field_art.town_art.placements:
+     if rec_building[0]!=key or rec_building.size()<7:continue
+     var expected_vertices=12 if key=="houses" else 6
+     assert(ids.count(Vector2(rec_building[6],0))==expected_vertices)
+ # These shops lie on the same column in different rows.
+ for target in [6,4]:
+  g.town.place(3,63,23 if target==6 else 33)
+  var shop=g.town.exits.find_custom(func(a):return a[1][2]==target)
+  assert(shop>=0)
+  g.town.through(shop)
+  assert(g.cut.active)
+  g.cut.tick(.21)
+  var motion=g.field_art.materials.houses.get_shader_parameter("entry_motion")
+  assert(motion.x==target and motion.y>0.)
+  await photo("entry-shop-"+str(target))
+  for step in 25:
+   if g.cut.active:g.cut.tick(.2)
+  assert(g.map_id==target)
  g.town.place(3,67,14)
  var tavern=g.town.exits.find_custom(func(a):return a[1][2]==10)
  g.town.through(tavern)
  assert(g.cut.active and not g.cut.door_sprite.visible)
  g.cut.tick(.15)
+ assert(g.field_art.materials.houses.get_shader_parameter("entry_motion").x==10)
  await photo("entry-open")
  for step in 25:
   if g.cut.active:g.cut.tick(.2)
@@ -38,6 +89,7 @@ func run():
  g.town.through(gate)
  assert(g.cut.active and not g.cut.door_sprite.visible)
  g.cut.tick(.21)
+ assert(g.field_art.materials.houses.get_shader_parameter("entry_motion").x==7)
  await photo("entry-lift")
  for step in 25:
   if g.cut.active:g.cut.tick(.2)

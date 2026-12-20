@@ -1,8 +1,70 @@
 extends RefCounted
 var routes=JSON.parse_string(FileAccess.get_file_as_string("res://assets/patrols.json"))
+var encounters=JSON.parse_string(FileAccess.get_file_as_string("res://assets/chapter_patrols.json"))
+func _init():
+ # Map037/37,38 use random movement at maximum frequency, without contact combat.
+ for i in 2:
+  encounters["037/%d/1"%(37+i)]={"speed":4+i,"facing":1,"cat":true}
+
 var patrols=[]
 var activities=[]
 
+# Register only silent pages. The regular reader supplies localisation,
+# facing, dialogue history and playback without changing any event switches.
+const SMALL_TALK={
+ "003/901/1":[
+  ["风铃摊主","听见没有？刚才响的是那只画着金鱼的。",""],
+  ["风铃摊主","别的都得等风来。它呀，河面上起一点涟漪就急着开口了。",""]],
+ "003/902/1":[
+  ["杂货摊主","挑风铃？把耳朵凑近些，轻轻碰一下这张纸条。",""],
+  ["杂货摊主","我家那只声音最轻。一到夜里，倒是整条街都听得见。",""]],
+ "003/903/1":[
+  ["果摊姑娘","您尝尝这瓣橘子。酸不酸？",""],
+  ["果摊姑娘","……哎呀，瞧您这表情。那一筐还是留给我自己熬果酱吧。",""]],
+ "010/10/1":[
+  ["服务员","劳驾让一让，刚出锅的炸带鱼，烫着可不得了！",""],
+  ["服务员","咦，刚才喊我加双筷子的是哪桌来着……",""]],
+ "019/7/2":[
+  ["门徒","嘘，先别出声。师傅听得出谁的脚跟先落地。",""],
+  ["门徒","上回我偷偷往后挪了半步，她连头都没回，就叫出了我的名字。",""]],
+ "019/9/2":[
+  ["门徒","看见地板上那道白印了吗？我头一回练上段，劈偏了。",""],
+  ["门徒","那天收了竹刀，我又握了半天的抹布。",""]]
+}
+
+func register_dialogue(g):
+ for id in SMALL_TALK:
+  if not g.data.book.get(id,[]).is_empty():continue
+  g.data.book[id]=SMALL_TALK[id]
+  g.texts.commands[id]=range(SMALL_TALK[id].size())
+  for i in SMALL_TALK[id].size():
+   g.hud.skin.targets[g.texts.book_id(id,i)]=id.get_slice("/",1)
+
+func talk_nearby(g,front):
+ var nearest=""
+ var distance=1.6
+ for a in g.npcs:
+  if not a[2].visible or g.data.book.get(a[1],[]).is_empty() or g.events.is_eye(a[1]):continue
+  var gap=g.at(g.cell).distance_to(g.at(a[0]))
+  # The counter occupies a tile between a customer and the stallholder.
+  if a[2].has_meta("stall_counter"):
+   var counter=a[2].get_meta("stall_counter")
+   if front==g.cell-int(g.m.w) and abs(front-counter)<=1:
+    nearest=a[1]
+    break
+  if gap>=1.6:continue
+  if a[0]==front:
+   nearest=a[1]
+   break
+  if gap<distance:
+   distance=gap
+   nearest=a[1]
+ if nearest=="":return
+ if g.interlude.local_chat(g,nearest):return
+ if nearest=="017/2/1":g.events.child()
+ else:g.read_event(nearest)
+
+var fixed_pages=JSON.parse_string(FileAccess.get_file_as_string("res://assets/fixed_pages.json"))
 var listener
 var prior_frame=0
 var prior_texture
@@ -13,6 +75,7 @@ func release_listener():
 
 func face_player(g,event):
  release_listener()
+ if event in g.interlude.detail.fixed or event in fixed_pages:return
  var key=event.rsplit("/",true,1)[0]
  for a in g.npcs:
   if not a[2].visible or a[1].rsplit("/",true,1)[0]!=key:continue
@@ -44,9 +107,10 @@ func bind_patrol(g,a,id):
  if node.has_meta("origin_cell"):
   a[0]=node.get_meta("origin_cell")
   node.position=g.at(a[0])
- if not routes.has(id):return
+ var route=encounters.get(id,routes.get(id))
+ if route==null:return
  node.set_meta("origin_cell",a[0])
- patrols.append({"actor":a,"key":"Map"+id.rsplit("/",true,1)[0],"route":routes[id],"index":0,"wait":0.,"facing":1})
+ patrols.append({"actor":a,"key":"Map"+id.rsplit("/",true,1)[0],"route":route,"index":0,"wait":0.,"facing":int(route.get("facing",1))})
 func snapshot():
  var result={}
  for unit in patrols:
@@ -62,7 +126,7 @@ func restore(g,records):
   if dest<0 or dest>=g.m.w*g.m.h or dest==g.cell or dest not in g.m.zone and float(dest) not in g.m.zone:continue
   a[0]=dest
   a[2].position=g.at(dest)
-  unit.index=posmod(int(saved[1]),unit.route.commands.size())
+  if unit.route.has("commands"):unit.index=posmod(int(saved[1]),unit.route.commands.size())
   unit.wait=maxf(0.,saved[2])
   unit.facing=clampi(int(saved[3]),0,3)
   a[2].get_child(1).frame=4*unit.facing
@@ -79,6 +143,27 @@ func patrol_tick(g,dt):
   sprite.frame=unit.facing*4
   unit.wait-=dt
   if unit.wait>0:continue
+  if unit.route.get("encounter",false) or unit.route.get("cat",false):
+   if not g.second.active() or g.town.auto or not g.walk.is_empty():continue
+   # RGSS 024 move_type_random, frequency 6. Four random directions,
+   # one step straight ahead, or one pause.
+   unit.wait=1./g.media.motion.map_fps
+   var roll=g.events.rng.randi_range(0,5)
+   if roll==5:continue
+   if roll<4:unit.facing=roll
+   var w=int(g.m.w)
+   var dest=int(a[0])+[w,-1,1,-w][unit.facing]
+   if not g.passages.can_walk(g,a[0],dest,g.passages.occupancy(g)):continue
+   if dest==g.cell:
+    if not unit.route.get("cat",false) and g.events.grace<=0 and g.delay<=0:
+     g.second.start(a[1])
+     return
+    continue
+   if g.train.trail.any(func(row):return row[0]==dest):continue
+   var occupants=g.passages.maps[str(g.map_id)].cells.get(str(dest),[])
+   if occupants.any(func(e):return not encounters.has(e.key+"/1")):continue
+   a[0]=dest
+   continue
   var cmd=unit.route.commands[unit.index]
   var op=int(cmd[0])
   if op in [1,2,3,4]:
@@ -167,6 +252,13 @@ func tick(g,dt):
  for unit in g.party:
   idle_pose(unit,elapsed)
  for npc in g.npcs:
+  # The cave lights are page sprites, not registered street decorations.
+  var lamp=npc[2].get_child(1)
+  if lamp.has_meta("cave_flame") and npc[2].visible:
+   var offset=lamp.get_meta("cave_flame")
+   lamp.frame=int(lamp.frame/4)*4+posmod(int(elapsed*(8.+sin(offset))+offset),4)
+  if npc[2].has_meta("story_foe") and npc[1]=="002/33/1":
+   npc[2].get_child(1).frame=int(g.clock*g.media.motion.enemy_frame_rate)%4
   if npc[2].visible and npc[2].get_child(1).texture in g.field_art.people.textures.values():
    idle_pose(npc[2],elapsed)
  patrol_tick(g,dt)

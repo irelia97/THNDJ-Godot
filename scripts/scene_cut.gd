@@ -42,11 +42,10 @@ func begin_door(game,row,guide):
   elapsed=0.
   delay=0.
   walk_origin=g.player.position
+  # Switch 2 can suppress the opening motion. The threshold still makes sound.
+  var sound=g.field_art.town_art.entrance_sound(g.map_id,int(spec[1][0]),doors.sound)
+  g.effect(sound)
   if spec[0]==2 or not g.combat.state.flags.get("2",0):
-   var sound=doors.sound
-   if g.field_art.detail.map_id:
-    sound=g.field_art.town_art.entrance_sound(g.map_id,int(spec[1][0]),sound)
-   g.effect(sound)
    for step in doors.steps:delay+=step[1]
   if spec[0]==2:delay+=.2
   fade=spec[2] if spec.size()>2 else g.media.motion.scene_fade_seconds
@@ -60,8 +59,8 @@ func begin_door(game,row,guide):
 func animate_door():
  if g.map_id in [3,5,24] and door[0]==1 and delay>0.:
   var material=g.field_art.materials.get("dojo" if door[1][0]==19 else "houses")
-  if material and is_instance_valid(door_sprite):
-   material.set_shader_parameter("entry_motion",Vector2(door_sprite.get_parent().position.x,smoothstep(0.,.3,elapsed)))
+  if material:
+   material.set_shader_parameter("entry_motion",Vector2(door[1][0],smoothstep(0.,.3,elapsed)))
  var cursor=0.
  for step in doors.steps:
   cursor+=step[1]
@@ -164,6 +163,19 @@ func fade_local(game,change):
  g.stop_repeat()
  # Keep drawing the outgoing battle or narration until the cover is opaque.
  show()
+ return true
+
+# Ordinary exits without a scripted fade. Change maps only under full black.
+func map_change(game,destination,change,guide=false):
+ if game.map_id==destination or game.restoring_map or game.cinema.active or game.cinema.cover.a>0. or game.mirror.visible:return false
+ if not fade_local(game,change):return false
+ fade=.22
+ swap_time=fade
+ local_in=.30
+ continue_guide=guide
+ g.town.auto=false
+ g.walk=[]
+ g.mode="crossing"
  return true
 
 func begin(game):

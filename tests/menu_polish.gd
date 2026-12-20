@@ -58,21 +58,70 @@ func run():
   var first=g.town.cursor
   var delta=1 if code in [KEY_DOWN,KEY_S] else -1
   g.command(code,true)
-  g.repeat_shop(.29)
+  g.repeat_navigation(.29)
   assert(g.town.cursor==posmod(first+delta,g.kit.wares().size()))
-  for n in 5:g.repeat_shop(.09)
+  for n in 5:g.repeat_navigation(.09)
   g.command(code,false)
-  g.repeat_shop(.5)
+  g.repeat_navigation(.5)
   assert(g.town.cursor==posmod(first+delta*6,g.kit.wares().size()))
+ g.town.cursor=0
+ var maximum=g.kit.limit(g.kit.wares()[0])
+ assert(maximum>1)
+ for code in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]:
+  var direction=1 if code in [KEY_RIGHT,KEY_D] else -1
+  g.kit.amount=maximum if direction>0 else 1
+  g.command(code,true)
+  var expected=1 if direction>0 else maximum
+  g.repeat_navigation(.29)
+  assert(g.kit.amount==expected)
+  for n in 5:
+   g.repeat_navigation(.09)
+   expected=1+posmod(expected-1+direction,maximum)
+   assert(g.kit.amount==expected)
+  g.command(code,false)
+  g.repeat_navigation(.5)
+  assert(g.kit.amount==expected and not g.held_navigation)
+ g.kit.amount=1
  g.town.cursor=3
  g.command(KEY_ENTER,true)
  assert(g.kit.confirming)
  g.command(KEY_DOWN,true)
- g.repeat_shop(.5)
- assert(not g.kit.confirm_yes and not g.held_shop)
+ g.repeat_navigation(.5)
+ assert(not g.kit.confirm_yes and not g.held_navigation)
  g.command(KEY_ESCAPE,true)
  g.command(KEY_ESCAPE,true)
  print("Shop hold OK")
+ setup(4,4)
+ b.set_level(b.members()[0],18)
+ b.state.recipes=range(11)
+ b.gain(b.db.spark.name,8)
+ b.gain("鲤鱼",2)
+ b.gain("鳗鱼",1)
+ g.field_menu.focus=g.field_menu.CONTENT
+ for section in [0,2,4]:
+  g.open_section(section)
+  var size=g.kit.stock().size() if section==0 else g.sys.rows().size()
+  assert(size>=3)
+  for code in [KEY_UP,KEY_DOWN,KEY_W,KEY_S]:
+   var delta=1 if code in [KEY_DOWN,KEY_S] else -1
+   var start=g.kit.bag_index if section==0 else g.sys.index
+   g.command(code,true)
+   g.repeat_navigation(.29)
+   assert((g.kit.bag_index if section==0 else g.sys.index)==posmod(start+delta,size))
+   for i in 4:g.repeat_navigation(.09)
+   g.command(code,false)
+   g.repeat_navigation(.5)
+   assert((g.kit.bag_index if section==0 else g.sys.index)==posmod(start+5*delta,size))
+  if section==0:
+   g.kit.bag_index=g.kit.stock().find_custom(func(r):return r.name==b.db.spark.name)
+   assert(g.kit.bag_index>=0)
+   var icon=g.kit.stock()[g.kit.bag_index].icon
+   assert(icon!="" and g.artwork(icon)!=null and icon==g.hud.moon.ingredient_icon(b.db.spark.name))
+   await photo("menu-spark-bag")
+ g.command(KEY_DOWN,true)
+ g.mode="field"
+ assert(not g.held_navigation)
+ print("Inventory, skills and crafting navigation OK")
  setup(3,3)
  b.set_level(b.members()[0],6)
  g.field_menu.focus=g.field_menu.CONTENT
@@ -100,7 +149,11 @@ func run():
  assert(g.kit.stock()[0].icon=="i界面-英雄之书.png")
  await photo("menu-book")
  var bird=g.artwork("i物理-火.png").get_image()
- assert(bird.get_pixel(90,154).r<.45 and bird.get_pixel(180,66).r>.6)
+ # Verify the current vector icon rather than sample points from the retired raster.
+ var reference=Image.new()
+ assert(reference.load_svg_from_string(FileAccess.get_file_as_string("res://art/ink/i物理-火.svg"))==OK)
+ bird.clear_mipmaps()
+ assert(bird.get_size()==Vector2i(256,256) and bird.get_data()==reference.get_data())
  if DisplayServer.get_name()!="headless":bird.save_png("res://verification/reports/menu-fire.png")
  b.state.enemy_info={}
  for id in g.kit.rules.book_order:b.state.enemy_info[str(int(id))]=2
@@ -125,6 +178,13 @@ func run():
  settle_ui()
  assert(g.events.scene=="" and b.ring.tab=="wheel")
  await photo("menu-speed")
+ for tab in ["bag","spell"]:
+  b.ring.tab=tab
+  g.command(KEY_DOWN,true)
+  assert(g.held_navigation==KEY_DOWN)
+  g.repeat_navigation(.31)
+  g.command(KEY_DOWN,false)
+  assert(not g.held_navigation)
  print("Menu icons and teaching OK")
  g.queue_free()
  await create_timer(.5).timeout

@@ -20,9 +20,10 @@ func setup(game):
  g=game
  b=g.combat
  rules.goods["英雄之书"].icon="i界面-英雄之书.png"
+ rules.goods[b.db.spark.name].icon="res://art/dining/food11.png"
  var extras=JSON.parse_string(FileAccess.get_file_as_string("res://art/ink/loot.json"))
  for item in extras:
-  if rules.goods.has(item) and rules.goods[item].icon=="":rules.goods[item].icon=extras[item]
+  if rules.goods.has(item):rules.goods[item].icon=extras[item]
 func text(key):
  return g.texts.text("panel/"+key,key)
 func reset():
@@ -44,6 +45,47 @@ func count(name):
  return int(b.state.loot.get(name,0))
 func product(name):
  return rules.goods.get(name,{"name":name,"price":0,"kind":0,"id":0,"occasion":3,"sell":false,"description":"","icon":""})
+# Weapons use the same per-class records that battle.stats consumes.
+func equipment_data(item):
+ if item.kind==2:
+  var data=item.gear.duplicate()
+  data.armor_id=int(item.id)
+  return data
+ if item.kind==1:
+  for hero in b.db.heroes.values():
+   for w in hero.weapons:
+    if w.id==item.id and w.name==item.name:return w
+ return {}
+
+func equipment_stats(data):
+ var values=[]
+ for key in ["atk","pdef","mdef","eva","str","dex","agi","int"]:
+  var value=int(data.get(key+"_plus" if key in ["str","dex","agi","int"] else key,0))
+  if value:values.append([key,value])
+ return values
+
+func equipment_effects(data):
+ var lines=[]
+ for n in data.get("element_set",[]):
+  var id=int(n)
+  if id<=0 or id>=rules.elements.size():continue
+  var name=rules.elements[id]
+  if id<=8:lines.append("普攻附带"+name+"属性")
+  elif id<=16:lines.append("对"+name+"特效")
+  else:lines.append("普攻"+name)
+ for n in data.get("guard_element_set",[]):
+  if n>0 and n<rules.elements.size():lines.append(rules.elements[int(n)]+"属性伤害减半")
+ for key in ["guard_state_set","plus_state_set","minus_state_set","auto_state_id"]:
+  var ids=[data.get(key,0)] if key=="auto_state_id" else data.get(key,[])
+  for n in ids:
+   if n<=0:continue
+   var state=b.db.states.get(str(int(n)),{})
+   var prefix={"guard_state_set":"免疫","plus_state_set":"普攻附加","minus_state_set":"普攻解除","auto_state_id":"常驻"}
+   lines.append(prefix[key]+state.get("name","状态 "+str(int(n))))
+ var periodic=preload("res://scripts/gear_events.gd").hint(data.get("armor_id",0))
+ if periodic!="":lines.append(periodic)
+ return "  ·  ".join(lines)
+
 func stock(selling=false):
  var labels=b.state.loot.keys()
  for item in b.db.items:
@@ -86,13 +128,13 @@ func gear(i,n):
  return ""
 func eligible(i,n,r):
  var c=rules.classes[str(b.members()[i])]
- if c.fixed[n]:return false
- if r.name=="":return n>0
+ if n!=0 and c.fixed[n]:return false
+ if r.name=="":return true
  if n==0:return r.kind==1 and float(r.id) in c.weapon and b.db.heroes[str(b.members()[i])].weapons.any(func(w):return w.name==r.name)
- return r.kind==2 and float(r.id) in c.armor and r.gear.kind==n-1 and product(r.name).gear.auto_state_id==0
+ return r.kind==2 and (r.id==80 or float(r.id) in c.armor) and r.gear.kind==n-1 and product(r.name).gear.auto_state_id==0
 func choices(i,n):
  var out=[]
- if n>0 and gear(i,n)!="" and eligible(i,n,product("")):out.append(product(""))
+ if gear(i,n)!="" and eligible(i,n,product("")):out.append(product(""))
  for name in b.state.loot:
   if count(name)>0 and gear(i,n)!=name and eligible(i,n,product(name)):out.append(product(name))
  return out
@@ -100,7 +142,7 @@ func preview(i,n,r):
  if not eligible(i,n,r):return b.stats(i)
  var overrides=b.state.equip[i].duplicate()
  if n>0:overrides[str(n-1)]=r.name
- var w=-1
+ var w=null
  if n==0:w=b.db.heroes[str(b.members()[i])].weapons.find_custom(func(obj):return obj.name==r.name)
  return b.stats(i,overrides,w)
 func swap(i,n,r):
@@ -130,8 +172,8 @@ func panel_input(k,step,ok):
  if slot<0:
   if ok and k!=KEY_E:slot=0
   elif k==KEY_E and g.stage>=2:
-   var alt=b.db.heroes[str(b.members()[b.sheet])].weapons[1-int(b.state.gear[b.sheet])]
-   if not swap(b.sheet,0,product(alt.name)):notice=text("no_gear")
+   var alternatives=choices(b.sheet,0).filter(func(r):return r.name!="")
+   if alternatives.is_empty() or not swap(b.sheet,0,alternatives[0]):notice=text("no_gear")
   elif step:profile_effect=move_effect(actor(b.sheet),profile_effect,k,step)
   return
  if not picking:
@@ -166,7 +208,8 @@ func draw_panel(h):
  var st=int(cursor/8)*8 if picking else 0
  for j in 5:
   var name=gear(i,j)
-  ui.row(70,145+61*j,357,text("slot"+str(j)),j==slot,g.texts.item(name) if name!="" else text("empty"),product(name).icon,50)
+  if j==slot and picking:h.box(75,146+61*j,347,48,Color("275364aa"))
+  ui.row(70,145+61*j,357,text("slot"+str(j)),j==slot and not picking,g.texts.item(name) if name!="" else text("empty"),product(name).icon,50)
  if not picking:ui.fit(notice,93,554,317,17,h.GOLD)
  var item=product(gear(i,slot))
  var after=b.stats(i)
@@ -182,13 +225,14 @@ func draw_panel(h):
   ui.row(472,184+49*(j-st),228,g.texts.item(r.name) if r.name!="" else text("remove"),picking and cursor==j,"",r.icon)
  if item.icon!="":h.art(item.icon,729,137,84,84)
  ui.fit(g.texts.item(item.name) if item.name!="" else text("empty"),829 if item.icon!="" else 731,185,349,23,h.GOLD)
- ui.body(g.texts.product(item,"description"),731,253,449,17,5)
+ var effects=equipment_effects(equipment_data(item))
+ ui.body(g.texts.product(item,"description"),731,253,449,17,5 if effects=="" else 4)
+ if effects!="":ui.fit(effects,731,355,449,17,h.GOLD)
  for j in 8:
   var key=["atk","pdef","mdef","eva","str","dex","agi","int"][j]
   var x=730+j%2*235
   var y=396+int(j/2)*45
-  h.txt(x,y,text(key),16,h.DIM)
-  h.txt(x+55,y,"%d → %d"%[b.stats(i)[key],after[key]],17,h.GOLD if after[key]!=b.stats(i)[key] else h.PAPER)
+  ui.change(x,y,217,text(key),int(a[key]),int(after[key]))
 func use_item(r):
  if r.name=="英雄之书":
   b.open_book()
@@ -254,7 +298,14 @@ func target_draw(h,battle):
   if all_party or i==selected:h.skin.ribbon(365,y,550,55,h.skin.red,true)
   b.ring.face(h,a,Vector2(409,y+27),23)
   h.moon.fit(g.texts.unit(a),451,y+34,165,20,h.PAPER)
-  h.moon.fit("体力 %d/%d    灵力 %d/%d"%[a.hp,a.maxhp,a.sp,a.maxsp],625,y+34,264,17,h.PAPER)
+  for stat in 2:
+   var x=619+stat*140
+   var current=a.hp if stat==0 else a.sp
+   var maximum=a.maxhp if stat==0 else a.maxsp
+   var tint=Color("ff796c") if stat==0 else Color("5bceef")
+   b.ring.decor.vital_bar(h,Vector2(x,y+16),120,current,maximum,tint)
+   h.moon.fit(g.texts.text("ring/health" if stat==0 else "ring/spirit"),x,y+41,32,15,tint.lightened(.4))
+   h.draw_string(h.font,Vector2(x+32,y+41),"%d / %d"%[current,maximum],2,88,15,h.PAPER)
  var message=""
  if battle and g.logtext==g.texts.text("log/target_invalid"):message=g.logtext
  h.moon.fit(message,391,302+67*count,509,16,h.PAPER)
@@ -315,12 +366,15 @@ func bag_input(k,step,ok):
 func bag_draw(h):
  var ui=h.moon
  var list=stock()
- ui.title(g.texts.menu("sidebar",0).get_slice(":",0),text("boxes")+"  %d     ·     "%b.state.opened.size()+g.texts.ui("money",{"amount":int(b.state.gold)}),text("bag_help"),556)
+ var hints="↑↓ 选择物品    ←→ 切换分类    Tab 排序    Q/R 切换角色    Enter 确认    Esc 返回"
+ if bag_target:hints="↑↓ 选择角色    Enter 使用    Esc 取消"
+ ui.title(g.texts.menu("sidebar",0).get_slice(":",0),text("boxes")+"  %d     ·     "%b.state.opened.size()+g.texts.ui("money",{"amount":int(b.state.gold)}),hints,556)
  for i in 4:
   if i==category and g.field_menu.focus==g.field_menu.GROUPS:h.skin.ribbon(80+i*111,129,103,36,h.skin.red,true)
   h.txt(95+i*111,154,text("group"+str(i)),18,h.GOLD if i==category else h.DIM)
  if list.is_empty():
   h.txt(120,231,text("none"),19,h.DIM)
+  ui.empty_state("暂无物品","切换分类可查看其他物资。",Vector2(892,352))
   return
  bag_index=clampi(bag_index,0,list.size()-1)
  var first=int(bag_index/9)*9
@@ -328,13 +382,28 @@ func bag_draw(h):
   var r=list[n]
   ui.row(73,175+(n-first)*46,456,g.texts.item(r.name),n==bag_index and g.field_menu.focus==g.field_menu.CONTENT,"× %d"%count(r.name),r.icon)
  var sel=list[bag_index]
- h.art(sel.icon,608,141,47,47)
- ui.fit(g.texts.item(sel.name),674,177,465,24,h.GOLD)
- ui.body(g.texts.product(sel,"description"),611,226,554,18,4)
+ if list.size()>9:ui.fit("%d / %d"%[bag_index+1,list.size()],442,633,88,15,h.DIM)
+ h.skin.glow(651,173,57,Color("70adcb80"))
+ h.art(sel.icon,618,141,66,66)
+ ui.fit(g.texts.item(sel.name),710,172,337,25,h.GOLD)
+ var kind=2 if sel.kind!=0 else (1 if str(int(sel.id)) in b.db.remedies or sel.name=="英雄之书" else 3)
+ ui.fit(text("group"+str(kind)),711,201,204,16,h.DIM)
+ h.draw_string(h.font,Vector2(974,178),"持有  × %d"%count(sel.name),2,194,19,h.PAPER)
+ h.rule(610,222,560)
+ ui.body(g.texts.product(sel,"description"),611,253,554,17,3)
+ if not can_target(sel):bag_info(h,sel)
  for n in (b.members().size() if can_target(sel) else 0):
   var m=actor(n)
   var y=334+62*n
-  ui.row(591,y,606,g.texts.unit(m),recipient==n,"体力 %d/%d    灵力 %d/%d"%[m.hp,m.maxhp,m.sp,m.maxsp],"",49)
+  if n==recipient:h.box(591,y,595,50,Color("26465b96"))
+  b.ring.face(h,m,Vector2(622,y+24),21)
+  ui.fit(g.texts.unit(m),658,y+31,165,18,h.PAPER)
+  for j in 2:
+   var value=m.hp if j==0 else m.sp
+   var cap=m.maxhp if j==0 else m.maxsp
+   var x=839+j*169
+   ui.fit(("体力 " if j==0 else "灵力 ")+"%d / %d"%[value,cap],x,y+20,155,16,h.PAPER)
+   ui.gauge(x,y+30,142,value,cap,Color("f17478") if j==0 else Color("67cee9"))
  ui.fit(notice if notice!="" else (text("battle_only") if sel.occasion==1 else ""),613,580,541,17,h.GOLD)
  if bag_target:target_draw(h,false)
 
@@ -343,22 +412,58 @@ func store_key(r):
 func remaining(r):
  var s=b.state
  var initial=int(r.get("stock",0))
+ if g.town.seller in ["network","souls"]:
+  var id="27" if g.town.seller=="souls" else "5"
+  return int(s.get("goods",{}).get(id,{}).get("%d/%d"%[r.kind,r.id],0))
+ if g.interlude.rooms.stores.has(g.town.seller):
+  var store={"41":"7","42":"6"}.get(g.town.seller,"")
+  if store!="" and s.get("goods",{}).has(store):
+   return int(s.goods[store].get("%d/%d"%[r.kind,r.id],0))
+  return int(s.get("store_stock",{}).get(store_key(r),initial))
  var copies=0
  for rows in g.town.db.stores.values():
   if rows.any(func(a):return a.name==r.name):copies+=1
  if copies==1 and g.town.goods().any(func(a):return a.name==r.name):initial=int(s.shops.get(r.name,initial))
  return int(s.get("store_stock",{}).get(store_key(r),initial))
+const SOUL="谜之魂体"
+func funds():
+ return count(SOUL) if g.town.seller=="souls" else int(b.state.gold)
 func wares():
+ if g.town.seller=="souls":
+  # MOD script 150, price_equ rounds up using the original item price.
+  var rows=g.town.goods()
+  for i in rows.size():
+   rows[i]=rows[i].duplicate()
+   rows[i].price=ceili(float(rows[i].price)/product(SOUL).price)
+  return rows
+ if g.town.seller=="network":
+  var goods=stock(true) if shop_sale else g.town.goods()
+  for i in goods.size():
+   var row=goods[i]
+   if row.kind==0 and row.id>0 and row.id<400:
+    goods[i]=row.duplicate()
+    goods[i].price=int(row.price*1.5)
+  return goods
  if shop_sale:return stock(true)
  var rows=g.town.goods().duplicate()
  for name in b.state.get("resale",{}).get(g.town.seller,[]):
   var r=product(name)
   if remaining(r)>0:rows.append(r)
  return rows
+const SHOP_PICKER=Vector2(649,505)
+const CRAFT_PICKER=Vector2(729,522)
+func arrow_rect(origin,i):
+ return Rect2(origin+Vector2(i*102,0),Vector2(40,36))
+
+func next_quantity(current,step,maximum):
+ return 1+posmod(current-1+step,maxi(1,maximum))
+
 func limit(r):
- if shop_sale:return count(r.name)
+ if shop_sale:
+  var price=int(r.price/2)
+  return mini(count(r.name),int((9999999-b.state.gold)/price)) if price>0 else count(r.name)
  var n=b.item_limit()-count(r.name)
- if r.price>0:n=mini(n,int(b.state.gold/r.price))
+ if r.price>0:n=mini(n,int(funds()/r.price))
  if remaining(r)>=0:n=mini(n,remaining(r))
  return maxi(n,0)
 func shop_input(k,step,ok):
@@ -369,8 +474,11 @@ func shop_input(k,step,ok):
   if step:confirm_yes=not confirm_yes
   if not ok:return
   confirming=false
-  if not confirm_yes:return
+  if not confirm_yes:
+   g.effect("cancel_se")
+   return
  if k==KEY_TAB:
+  if t.seller=="souls":return
   shop_sale=not shop_sale
   t.cursor=0
   amount=1
@@ -384,13 +492,20 @@ func shop_input(k,step,ok):
   t.cursor=posmod(t.cursor+step,list.size())
   amount=1
  var r=list[t.cursor]
- if k in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]:amount=clampi(amount+step,1,maxi(1,limit(r)))
+ if k in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]:
+  amount=next_quantity(amount,step,limit(r))
  if not ok:return
  if amount>limit(r):
   g.effect("buzzer_se")
+  if shop_sale and s.gold+amount*int(r.price/2)>9999999:
+   t.message=text("gold_limit")
+   return
+  if t.seller=="souls" and amount*r.price>funds():
+   t.message="谜之魂体不足"
+   return
   t.message=g.texts.text("shop/sold" if remaining(r)==0 else ("shop/poor" if s.gold<r.price*amount else "shop/limit"))
   return
- if not shop_sale and not approved:
+ if not approved:
   t.message=""
   confirming=true
   confirm_yes=true
@@ -398,22 +513,24 @@ func shop_input(k,step,ok):
   return
  var delta=-amount if shop_sale else amount
  var price=int(r.price/2) if shop_sale else r.price
- if shop_sale and s.gold+amount*price>9999999:
-  t.message=text("gold_limit")
-  return
  var base=t.goods().filter(func(row):return row.name==r.name)
  var qty=remaining(base[0] if not base.is_empty() else r)
  b.gain(r.name,delta,int(r.id) if r.kind==0 else 0)
- b.gain_gold(-delta*price)
+ if t.seller=="souls":b.gain(SOUL,-delta*price,132)
+ else:b.gain_gold(-delta*price)
  if qty>=0:
   if not s.has("store_stock"):s.store_stock={}
   s.store_stock[store_key(r)]=mini(b.item_limit(),qty-delta)
-  if not base.is_empty():s.shops[r.name]=s.store_stock[store_key(r)]
- if shop_sale and base.is_empty():
+  var store={"41":"7","42":"6","network":"5","souls":"27"}.get(t.seller,"")
+  if store!="" and s.get("goods",{}).has(store):
+   s.goods[store]["%d/%d"%[r.kind,r.id]]=s.store_stock[store_key(r)]
+  elif not base.is_empty() and not g.interlude.rooms.stores.has(t.seller):
+   s.shops[r.name]=s.store_stock[store_key(r)]
+ if shop_sale and base.is_empty() and t.seller!="network":
   if not s.has("resale"):s.resale={}
   if not s.resale.has(t.seller):s.resale[t.seller]=[]
   if r.name not in s.resale[t.seller]:s.resale[t.seller].append(r.name)
- t.message=text("sold" if shop_sale else "bought")+g.texts.item(r.name)+" × %d"%amount
+ t.message=("已兑换 " if t.seller=="souls" else text("sold" if shop_sale else "bought"))+g.texts.item(r.name)+" × %d"%amount
  g.effect("shop_se")
  amount=1
  t.cursor=clampi(t.cursor,0,maxi(0,wares().size()-1))
@@ -424,7 +541,9 @@ var preview_texture
 func shop_picture(h,icon,center,size):
  if icon=="":return
  if product_art==null:product_art=JSON.parse_string(FileAccess.get_file_as_string("res://art/ink/products.json"))
- if not product_art.has(icon):return
+ if not product_art.has(icon):
+  h.art(icon,center.x-size*.5,center.y-size*.5,size,size)
+  return
  if preview_icon!=icon:
   var im=Image.new()
   if im.load_svg_from_string(product_art[icon],2.)!=OK:return
@@ -441,7 +560,10 @@ func shop_draw(h):
  var t=g.town
  var list=wares()
  var s=b.state
- ui.title(g.texts.text("ui/stall_"+t.seller,g.texts.location(g.map_id,g.m.name)),text("sell" if shop_sale else "buy")+"     ·     "+g.texts.message("shop/gold",{"amount":int(s.gold)}),text("shop_help"),595)
+ var barter=t.seller=="souls"
+ if barter:
+  ui.title("谜之魂体的交换","持有  %d 个谜之魂体"%funds(),"↑↓ 选择    ←→ 数量    确认 兑换    Esc 返回",595)
+ else:ui.title("网络商店" if t.seller=="network" else g.texts.text("ui/stall_"+t.seller,g.texts.location(g.map_id,g.m.name)),text("sell" if shop_sale else "buy")+"     ·     "+g.texts.message("shop/gold",{"amount":int(s.gold)}),text("shop_help"),595)
  if list.is_empty():
   h.txt(104,195,text("none"),20,h.DIM)
   ui.fit(t.message,660,570,493,20,h.GOLD)
@@ -465,19 +587,24 @@ func shop_draw(h):
  else:
   shop_picture(h,item.icon,Vector2(907,379),194.)
  h.rule(643,491,527)
- h.txt(649,529,"‹     %d     ›      ×     %d      =      %d"%[amount,cost,cost*amount],21)
+ var total=int(cost)*int(amount)
+ var balance=funds()+(total if shop_sale else -total)
+ ui.quantity_picker(SHOP_PICKER,amount,limit(item))
+ ui.fit("× %d"%cost,800,530,76,17,h.DIM)
+ ui.fit(("收入 %d" if shop_sale else "支出 %d")%total,882,530,114,19,h.GOLD)
+ ui.fit("余额 %d"%balance,1000,530,176,19,Color("ff9c98") if balance<0 else h.PAPER)
  ui.fit(t.message,650,578,514,18,h.GOLD)
  if confirming:
   h.box(0,0,1280,720,Color("06071caa"))
   ui.plate(405,248,470,224,true)
   ui.fit(g.texts.product(item)+"   × %d"%amount,447,306,388,24,h.GOLD)
   h.rule(447,327,386)
-  h.txt(447,365,"合计   %d 金币"%(cost*amount),21,h.PAPER)
-  for j in 2:
-   var x=443+206*j
-   var active=confirm_yes==(j==0)
-   h.skin.frame(x,393,188,49,h.skin.rose if active else h.skin.jade,9,active)
-   h.draw_string(h.font,Vector2(x,425),"确认购买" if j==0 else "取消",HORIZONTAL_ALIGNMENT_CENTER,188,20,Color("321834") if active else h.PAPER)
+  ui.fit(("消耗 %d 个魂体      剩余 %d" if barter else "合计 %d 金币      余额 %d")%[total,balance],447,365,390,21,h.PAPER)
+  ui.confirmation_buttons(self,"确认兑换" if barter else ("确认出售" if shop_sale else "确认购买"))
+
+func confirm_rect(i):
+ return Rect2(443+206*i,393,188,49)
+
 # MOD 286, 289. Use the entire party before awarding experience.
 func check_boss_titles():
  var s=b.state
@@ -506,6 +633,7 @@ func award(id):
   "ASSIST_ROLE_ID":
    if not s.has("unlocked_assists"):s.unlocked_assists={}
    s.unlocked_assists[str(n)]=true
+   if id=="3":s.unlocked_assists["3"]=true
   "LEVEL_UP_POINT":
    for k in ["303","304"]:s.variables[k]=s.variables.get(k,0)+n
   "TALENT_POINT":
@@ -522,8 +650,20 @@ func award(id):
   _:
    s.titles.erase(id)
    return
- g.notice=text("earned")+g.texts.text("title/"+id+"/name",id)
- g.until=g.clock+3.
+ if not s.has("title_modes"):s.title_modes={}
+ s.title_modes[id]=g.difficulty.level(s)+1
+ g.chronicle.sync(g)
+ g.hud.achievements.append(id)
+const TITLE_ICON="i境界石.png"
+func reward_icon(id):
+ var gift=rules.prizes.get(id,[])
+ if gift.is_empty():return ""
+ if gift[0] in ["ASSIST_ROLE_ID","LEVEL_UP_POINT","GOLD","TALENT_POINT","RECIPE_ID"]:return "i称号-"+gift[0]+".png"
+ if gift[0]=="COMMON_EVENT_ID":return "i称号-COMMON_EVENT.png"
+ if gift[0] not in ["ITEM_ID","ARMOR_ID"]:return ""
+ var key=("Items/" if gift[0]=="ITEM_ID" else "Armors/")+str(int(gift[1]))
+ return product(g.saves.catalog.get(key,"")).icon
+
 func reward_text(id):
  var gift=rules.prizes.get(id,[])
  if gift.is_empty():return ""
@@ -532,20 +672,22 @@ func reward_text(id):
   "ITEM_ID","ARMOR_ID":
    var key=("Items/" if gift[0]=="ITEM_ID" else "Armors/")+str(n)
    return g.texts.item(g.saves.catalog.get(key,str(n)))+" × %d"%gift[2]
-  "ASSIST_ROLE_ID":return text("aid")+g.texts.text("assist/%d/name"%n,str(n))
+  "ASSIST_ROLE_ID":return text("aid")+g.texts.text("assist/%d/name"%n,str(n))+("、"+g.texts.text("assist/3/name","3") if id=="3" else "")
   "TALENT_POINT","GOLD","LEVEL_UP_POINT":return text(gift[0])+"  +%d"%n
  return ""
+var book_slots=[]
 func bestiary():
- var out=[]
- var found={}
- for group in b.db.groups.values():
-  for e in group:
-   var key=str(int(e.id))
-   if not found.has(key):found[key]=e
- for id in rules.book_order:
-  var key=str(int(id))
-  if found.has(key) and book_rank(id)>0:out.append(found[key])
- return out
+ if book_slots.is_empty():
+  var found={}
+  for group in b.db.groups.values():
+   for e in group:
+    var key=int(e.id)
+    if not found.has(key):found[key]=e
+  for id in rules.book_order:
+   book_slots.append(found.get(int(id),{"id":int(id),"name":"","actions":[],"drops":[]}))
+ return book_slots
+func book_visible(e):
+ return e.name!="" and book_rank(e.id)>0
 func book_rank(id):
  var s=b.state
  var key=str(int(id))
@@ -585,30 +727,12 @@ func review(id):
  return lines
 func review_key(id,i):
  return g.texts.book_id(id,int(b.state.seen_lines[id][i]))
-func teach(index,actor):
- var s=b.state
- var t=g.sys.db.talents[index]
- var id=str(b.members()[actor])
- if not s.has("talents"):s.talents={}
- if not s.talents.has(id):s.talents[id]={}
- var learned=s.talents[id]
- if g.lessons.db.trees[t[0]]!=actor+1 or s.get("tp",{}).get(id,0)<=0:return false
- if learned.get(t[1],0)>=t[3]:return false
- var spent=0
- for r in g.sys.db.talents:
-  if r[0]==t[0]:spent+=learned.get(r[1],0)
- if spent<g.lessons.db.levels[t[0]][int(t[2])-1]:return false
- for key in rules.prereq[t[1]]:
-  if learned.get(key,0)<rules.prereq[t[1]][key]:return false
- learned[t[1]]=learned.get(t[1],0)+1
- s.tp[id]-=1
- return true
 func field_spell(skill):
  return int(skill.occasion) in [0,2] and int(skill.scope) in [3,5]
 
 func skill_use(i,n,target):
  var a=actor(i)
- if n==a.skills.size() and i==0 and a.level>=2:
+ if n==a.skills.size() and b.knows_spark(a):
   if a.hp<=0 or b.ai.restriction(a)>0:return text("unusable")
   if a.sp<b.db.spark.cost:return g.texts.text("log/low_sp")
   var count_made=b.spark_quantity()
@@ -616,7 +740,7 @@ func skill_use(i,n,target):
   b.gain(b.db.spark.name,count_made)
   a.sp-=b.db.spark.cost
   b.remember_unit(a)
-  g.effect("decision_se")
+  g.effect("craft_se")
   return g.texts.message("log/spark_made",{"count":int(count_made)})
  if n>=a.skills.size():return text("unusable")
  var skill=b.db.skills[str(int(a.skills[n]))]
@@ -647,15 +771,28 @@ func pointer(pos):
   return true
  if g.mode=="systems":
   var menu=g.sys
+  var crafting=menu.tab=="物品制作"
+  if crafting:
+   for i in menu.CRAFT_GROUPS.size():
+    if menu.craft_group_rect(i).has_point(pos):
+     menu.select_craft_group(i)
+     return true
+   if menu.rows().is_empty():return true
+   for i in 2:
+    if arrow_rect(CRAFT_PICKER,i).has_point(pos):
+     g.field_menu.focus=g.field_menu.CONTENT
+     g.player_key(KEY_LEFT if i==0 else KEY_RIGHT)
+     return true
+  if menu.tab=="境界之力":return g.lessons.awakening.pointer(g,pos)
   if menu.tab=="图鉴收集" and menu.book_skill>=0:
    for i in menu.book_skills().size():
     if Rect2(73,130+i*46,485,43).has_point(pos):menu.book_skill=i
    return true
   var settings=menu.tab=="系统管理"
-  var capacity=11 if settings else 10
+  var capacity=menu.CRAFT_PAGE if crafting else (11 if settings else 10)
   var first=int(menu.index/capacity)*capacity
   for j in range(first,mini(first+capacity,menu.rows().size())):
-   if Rect2(73,130+(42 if settings else 46)*(j-first),485,39 if settings else 43).has_point(pos):
+   if Rect2(73,(173 if crafting else 130)+(42 if settings else 46)*(j-first),485,39 if settings else 43).has_point(pos):
     if menu.tab=="能力增强" and pos.x>=409 and pos.x<=531:
      menu.index=j
      g.player_key(KEY_LEFT if pos.x<470 else KEY_RIGHT)
@@ -667,6 +804,13 @@ func pointer(pos):
     break
   return true
  if g.mode=="bag" and not b.state.get("book_flow",{}).has("prompt"):
+  for i in 4:
+   if Rect2(80+i*111,129,103,36).has_point(pos):
+    category=i
+    bag_index=0
+    notice=""
+    g.hud.queue_redraw()
+    return true
   var first=int(bag_index/9)*9
   for j in range(first,mini(first+9,stock().size())):
    if Rect2(73,175+46*(j-first),456,43).has_point(pos):
@@ -710,12 +854,16 @@ func pointer(pos):
  if g.mode=="shop":
   if confirming:
    for j in 2:
-    if Rect2(443+206*j,393,188,49).has_point(pos):
+    if confirm_rect(j).has_point(pos):
      confirm_yes=j==0
      g.player_key(KEY_ENTER)
      break
    return true
   var t=g.town
+  for i in 2:
+   if arrow_rect(SHOP_PICKER,i).has_point(pos):
+    g.player_key(KEY_LEFT if i==0 else KEY_RIGHT)
+    return true
   var first=int(t.cursor/10)*10
   for j in range(first,mini(first+10,wares().size())):
    if Rect2(72,130+46*(j-first),499,43).has_point(pos):
@@ -801,10 +949,29 @@ const ELEMENT_COLORS={
 const INK=Color("24283f")
 const ROUGE=Color("873145")
 
+func profile_palette(a):
+ if a.actor:
+  match int(a.id):
+   1,3:return ["a44446","f1af78"]
+   2,4:return ["48305f","bf9cdb"]
+   5:return ["246460","9edac6"]
+ match int(a.id):
+  9:return ["246460","9edac6"]
+  12,13:return ["794069","ffbed7"]
+  10:return ["88482f","f1bc71"]
+  11:return ["803653","ef94bd"]
+  22:return ["31274a","8974ad"]
+  2:return ["51405e","c5ad9d"]
+  14,174:return ["82572e","f5ce74"]
+  1,21:return ["33294f","9687c6"]
+  16:return ["943e35","ffae72"]
+  80:return ["295380","91daf7"]
+ return ["286577","94cfc8"]
+
 func profile_paper(h,a):
- var warm=a.actor and int(a.id) in [1,3]
- var silk=Color("a44446") if warm else Color("286577")
- var light=Color("f1af78") if warm else Color("94cfc8")
+ var palette=profile_palette(a)
+ var silk=Color(palette[0])
+ var light=Color(palette[1])
  var rect=Rect2(70,110,1140,510)
  h.draw_rect(rect.grow(5),Color("27182e"))
  h.draw_rect(rect.grow(2),Color("edc68a"))
@@ -823,10 +990,12 @@ func profile_paper(h,a):
  for j in 3:h.draw_line(Vector2(84+j*4,121),Vector2(84+j*4,609),Color("b4845780"),1,true)
  h.draw_rect(rect.grow(-6),Color("9864399a"),false,1.2)
  if a.actor:
-  if int(a.id) in [1,2] and not g.hd.is_empty():
+  if not g.hd.is_empty():
    b.ring.face(h,a,Vector2(1020,306),155)
-  elif not g.hd.is_empty():h.art("profile_"+a.name.strip_edges()+".png",824,110,386,510)
-  else:h.art("profile_"+a.name.strip_edges()+".png",419,110,791,510)
+  # The MOD profile canvas includes transparent space for the stats on the left.
+  else:h.art("profile_"+a.name.strip_edges()+".png",440,130,760,490)
+ elif int(a.id)==2 and b.opponents.handles(a) and not g.hd.is_empty():
+  b.opponents.draw(h,a,0,Vector2(1010,612),458)
  elif b.ring.cfg.enemy_faces.has(a.img):
   h.art(b.ring.cfg.enemy_faces[a.img][0][0],686,126,659,494)
  else:h.art(a.img,860,185,332,334)
@@ -911,3 +1080,41 @@ func profile(h,a,index,count,selected):
   for j in lines.size():pen.label(h,lines[j],862,top+54+24*j,326,16,h.PAPER)
  if g.mode=="battle":pen.label(h,"%02d / %02d"%[index+1,count],742,top_y,86,16,h.PAPER)
  return selected
+
+func bag_info(h,r):
+ var ui=h.moon
+ h.rule(610,333,560)
+ if r.kind!=0:
+  var part=0 if r.kind==1 else int(r.gear.kind)+1
+  var effects=equipment_effects(equipment_data(r))
+  if effects!="":ui.fit(effects,616,581,554,17,h.GOLD)
+  var unit=b.stats(recipient)
+  b.ring.face(h,unit,Vector2(641,376),26)
+  ui.fit(g.texts.unit(unit),686,382,272,20,h.GOLD)
+  var allowed=eligible(recipient,part,r)
+  ui.fit("装备预览" if allowed else "无法装备",1037,382,142,17,h.DIM)
+  if allowed:
+   var future=preview(recipient,part,r)
+   for i in 8:
+    var key=["atk","pdef","mdef","eva","str","dex","agi","int"][i]
+    ui.change(616+281*(i%2),437+34*(i/2),262,ui.label(key),int(unit[key]),int(future[key]))
+  return
+ var uses=[]
+ for i in g.sys.recipe_ids():
+  var recipe=g.sys.db.recipes[i]
+  for need in recipe.needs:
+   if need[0]==r.name:uses.append(i)
+ if uses.size():
+  h.txt(615,372,"相关配方   ·   %d"%uses.size(),19,h.GOLD)
+  for i in mini(6,uses.size()):
+   var x=615+i%2*277
+   var y=390+i/2*53
+   h.art(ui.dish_icon(uses[i]),x,y,48,42)
+   ui.fit(g.texts.item(g.sys.db.recipes[uses[i]].name),x+58,y+30,209,17)
+ else:
+  h.skin.glow(890,437,107,Color("6eaac169"))
+  h.skin.drift(680,356,420,156,18)
+  if r.icon!="":h.art(r.icon,838,381,104,104)
+  else:h.skin.moon(888,431,42)
+  var caption="Enter   阅读英雄之书" if r.name=="英雄之书" else ("仅限战斗中使用" if r.occasion==1 else "当前无法直接使用")
+  h.draw_string(h.font,Vector2(610,536),caption,1,560,18,h.DIM)

@@ -49,6 +49,10 @@ func run():
  s.gold=10000
  g.open_section(1)
  assert(g.mode=="panel")
+ if not original:
+  for name in ["藤原 妹红","蓬莱山 辉夜","魂魄 妖梦"]:
+   var key="profile_"+name+".png"
+   assert(g.hd.has(key) and g.artwork(key)==g.tex(key))
  await photo("p1-actor")
  g.key(KEY_ESCAPE)
  g.town.seller="6"
@@ -83,9 +87,19 @@ func run():
  g.mode="shop"
  g.key(KEY_TAB)
  g.town.cursor=g.kit.wares().find_custom(func(r):return r.name==hat.name)
+ g.player_key(KEY_LEFT)
+ assert(g.kit.amount==2)
  g.key(KEY_RIGHT)
+ assert(g.kit.amount==1)
+ g.key(KEY_RIGHT)
+ assert(g.kit.amount==2)
  await photo("p1-sell")
  g.key(KEY_ENTER)
+ assert(g.kit.confirming and g.kit.count(hat.name)==2 and s.gold==8400)
+ g.kit.pointer(g.kit.confirm_rect(1).get_center())
+ assert(not g.kit.confirming and g.kit.count(hat.name)==2)
+ g.key(KEY_ENTER)
+ g.kit.pointer(g.kit.confirm_rect(0).get_center())
  assert(g.kit.count(hat.name)==0 and s.gold==9200)
  g.key(KEY_ESCAPE)
  b.gain(b.db.items[0].name,3,1)
@@ -96,7 +110,11 @@ func run():
  g.kit.bag_index=g.kit.stock().find_custom(func(r):return r.id==1 and r.kind==0)
  g.key(KEY_ENTER)
  await photo("p1-bag")
+ g.muted=false
  g.key(KEY_ENTER)
+ if "--test-sound" in OS.get_cmdline_user_args():
+  assert(g.effect_players.any(func(c):return is_instance_valid(c) and c.playing and c.get_meta("cue")=="item_recover"))
+ g.muted=true
  print("use ",g.mode,s.bag,s.vitals,g.kit.notice,g.kit.bag_index,g.kit.stock().map(func(o):return o.name))
  assert(s.bag[0]==2 and s.vitals["3"][0]>1)
  g.key(KEY_ESCAPE)
@@ -110,6 +128,34 @@ func run():
  g.mode="shop"
  var bandage=g.kit.wares()[0]
  var before=g.kit.remaining(bandage)
+ var owned=b.state.bag[0]
+ assert(bandage.id==1 and before>=3)
+ b.state.gold=4*bandage.price-1
+ g.player_key(KEY_LEFT)
+ assert(g.kit.amount==3)
+ g.player_key(KEY_RIGHT)
+ assert(g.kit.amount==1)
+ g.player_key(KEY_LEFT)
+ g.player_key(KEY_LEFT)
+ assert(g.kit.amount==2)
+ g.player_key(KEY_A)
+ assert(g.kit.amount==1)
+ b.state.bag[0]=b.item_limit()-2
+ g.player_key(KEY_A)
+ assert(g.kit.amount==2)
+ g.player_key(KEY_LEFT)
+ b.state.bag[0]=owned
+ b.state.gold=bandage.price-1
+ g.player_key(KEY_LEFT)
+ g.player_key(KEY_ENTER)
+ assert(g.kit.amount==1 and not g.kit.confirming and b.state.bag[0]==owned)
+ b.state.gold=999999
+ g.player_key(KEY_LEFT)
+ assert(g.kit.amount==mini(before,b.item_limit()-owned))
+ g.player_key(KEY_D)
+ assert(g.kit.amount==1)
+ b.state.gold=9200
+ print("Shop bidirectional wrap OK")
  assert(g.kit.pointer(Vector2.ZERO) and b.state.gold==9200)
  g.key(KEY_ENTER)
  assert(g.kit.confirming and g.kit.remaining(bandage)==before)
@@ -127,12 +173,78 @@ func run():
  g.town.cursor=g.kit.wares().find_custom(func(r):return r.name==bandage.name)
  assert(g.town.cursor>=0)
  g.key(KEY_ENTER)
+ assert(g.kit.confirming)
+ g.key(KEY_ENTER)
  assert(g.kit.remaining(bandage)==1)
  g.key(KEY_ESCAPE)
  g.town.seller="8"
  assert(g.kit.remaining(bandage)==before-1)
  print("Store stock isolation OK")
  print("Loadout, resale, field remedy and save OK")
+ b.state.recipes=range(11)
+ g.open_section(4)
+ g.field_menu.focus=g.field_menu.CONTENT
+ for i in [9,3,0]:
+  g.sys.index=i
+  var recipe=g.sys.db.recipes[i]
+  for need in recipe.needs:b.state.loot[need[0]]=5*need[1]
+  b.state.loot[recipe.name]=0
+  g.sys.quantity=1
+  g.command(KEY_RIGHT,true)
+  for tick in 12:g.repeat_navigation(.1)
+  assert(g.sys.quantity==5)
+  g.command(KEY_RIGHT,false)
+  g.command(KEY_LEFT,true)
+  for tick in 12:g.repeat_navigation(.1)
+  g.command(KEY_LEFT,false)
+  assert(g.sys.quantity==1)
+  g.sys.quantity=5
+  var snapshot=b.state.loot.duplicate()
+  g.player_key(KEY_ENTER)
+  assert(g.sys.confirming)
+  await photo("p1-craft-confirm-"+str(i))
+  g.player_key(KEY_C)
+  g.player_key(KEY_RIGHT)
+  g.player_key(KEY_ENTER)
+  assert(not g.sys.confirming and g.sys.quantity==5 and b.state.loot==snapshot)
+  g.player_key(KEY_ENTER)
+  g.player_key(KEY_ESCAPE)
+  assert(not g.sys.confirming and g.mode=="systems")
+  g.player_key(KEY_ENTER)
+  g.field_menu.pointer(g,g.sys.confirm_rect(1).get_center())
+  assert(not g.sys.confirming and b.state.loot==snapshot)
+  g.player_key(KEY_ENTER)
+  g.muted=false
+  var channels=g.effect_players.filter(func(c):return is_instance_valid(c) and not c.is_queued_for_deletion()).size()
+  g.field_menu.pointer(g,g.sys.confirm_rect(0).get_center())
+  if DisplayServer.get_name()!="headless" or "--test-sound" in OS.get_cmdline_user_args():
+   assert(g.effect_players.size()==channels+1 and g.effect_players.back().get_meta("cue")=="craft_se" and g.effect_players.back().playing)
+  g.muted=true
+  assert(not g.sys.confirming and b.state.loot[recipe.name]==5)
+  for need in recipe.needs:assert(b.state.loot[need[0]]==0)
+  g.player_key(KEY_ENTER)
+  assert(not g.sys.confirming and b.state.loot[recipe.name]==5)
+  assert(g.sys.craft_warning!="" and g.sys.quantity==1)
+  await photo("craft-missing-"+str(i))
+  g.player_key(KEY_ESCAPE)
+  assert(g.sys.craft_warning=="" and g.mode=="systems")
+  for key in [KEY_LEFT,KEY_RIGHT]:
+   g.command(key,true)
+   g.repeat_navigation(.5)
+   assert(g.sys.quantity==1 and not g.held_navigation)
+   g.command(key,false)
+  g.player_key(KEY_ENTER)
+  g.player_key(KEY_ENTER)
+  assert(g.sys.craft_warning=="" and b.state.loot[recipe.name]==5)
+ print("Craft confirmation OK")
+ g.mode="field"
+ g.player_key(KEY_ESCAPE)
+ g.field_menu.page="about"
+ g.field_menu.cursor=0
+ assert(g.texts.ui("pause_credits").contains("Godot高清版"))
+ print("User directory ",OS.get_user_data_dir())
+ await photo("p1-about")
+ g.field_menu.close(g)
  setup(3,4)
  s=b.state
  g.mode="field"
@@ -183,6 +295,8 @@ func run():
   if key==KEY_K:
    g.key(KEY_RIGHT)
    g.key(KEY_ENTER)
+   assert(g.sys.confirming)
+   g.key(KEY_ENTER)
    assert(s.loot[g.sys.db.recipes[0].name]==2)
   if key==KEY_J:
    g.key(KEY_RIGHT)
@@ -190,14 +304,27 @@ func run():
    g.key(KEY_TAB)
    assert(g.sys.pending[0]==0)
   if key==KEY_U:
-   g.key(KEY_DOWN)
    g.key(KEY_ENTER)
-   assert(s.tp["3"]==4)
+   g.key(KEY_DOWN)
+   g.muted=false
+   var learned=func():return g.effect_players.filter(func(c):return is_instance_valid(c) and c.playing and c.get_meta("cue")=="learn_se").size()
+   var prior=learned.call()
+   g.key(KEY_ENTER)
+   g.key(KEY_ENTER)
+   assert(s.tp["3"]==4 and learned.call()==prior and g.lessons.awakening.scheme.is_empty())
+   g.key(KEY_ESCAPE)
    g.key(KEY_UP)
-   for t in 3:g.key(KEY_ENTER)
+   for t in 4:g.key(KEY_ENTER)
+   g.key(KEY_ESCAPE)
    g.key(KEY_DOWN)
    g.key(KEY_ENTER)
+   g.key(KEY_ENTER)
+   assert(g.lessons.awakening.points(g)==0 and s.tp["3"]==4)
+   for k in [KEY_ESCAPE,KEY_ESCAPE,KEY_UP,KEY_ENTER]:g.key(k)
+   if "--test-sound" in OS.get_cmdline_user_args():assert(learned.call()==prior+1)
+   g.muted=true
    assert(s.tp["3"]==0)
+   g.key(KEY_ESCAPE)
    g.key(KEY_TAB)
    assert(g.mode=="assists")
    g.key(KEY_ENTER)
@@ -213,14 +340,22 @@ func run():
    g.kit.award("32")
    g.kit.award("32")
    assert(s.loot["鲤鱼王"]==1)
+   assert(g.kit.reward_icon("32")=="i鱼.png")
    g.page=31
+   while g.hud.achievement_visible():
+    g.hud.tick_achievements(1.)
+    g.key(KEY_ENTER)
   await photo("p1-"+OS.get_keycode_string(key))
   g.key(KEY_ESCAPE)
-  assert(g.mode=="field")
+  assert(g.mode=="field","%s -> %s"%[OS.get_keycode_string(key),g.mode])
  s.save_disabled=true
  g.open_section(5)
  g.key(KEY_ENTER)
- assert(g.mode=="field" and g.notice==g.texts.ui("save_locked"))
+ assert(g.mode=="files" and not g.slots.writing and g.slots.problem==g.texts.ui("save_locked"))
+ g.key(KEY_ESCAPE)
+ assert(g.mode=="systems")
+ g.key(KEY_ESCAPE)
+ assert(g.mode=="field")
  s.save_disabled=false
  assert(g.save_game())
  s.seen_lines.clear()
@@ -246,6 +381,9 @@ func run():
  assert(b.progress_rows.size()==b.state.team.size())
  assert(b.state.titles.has("31") and g.kit.count(g.saves.catalog["Items/77"])==10)
  await photo("p1-victory")
+ while g.hud.achievement_visible():
+  g.hud.tick_achievements(1.)
+  g.key(KEY_ENTER)
  g.mode="field"
  g.open_section(8)
  g.sys.index=g.kit.bestiary().find_custom(func(enemy):return enemy.id==13)
@@ -253,7 +391,7 @@ func run():
  assert(g.kit.rules.book_total==379 and g.kit.book_rank(13)==1)
  assert(g.kit.global_seen()==1)
  await photo("p1-discovery")
- g.key(KEY_RIGHT)
+ g.key(KEY_TAB)
  assert(g.sys.book_page==1)
  await photo("p1-bio")
  b.state.enemy_info["13"]=2

@@ -52,8 +52,8 @@ func run():
   var director=g.track.cast["2"]
   assert(director.position==Vector3(9.5,0,7.5) and director.get_child(1).frame==12)
   assert(g.train.shown==0 and director.get_child(1).texture==g.field_sheet("c幽幽子.png"))
-  assert(FileAccess.get_sha256("res://art/field/director.png")=="68065c45287c1c6b4ef289f3e414839234d36b6d9c0c4da235b76e22f1e5bf80")
-  assert(g.field_art.people.PEOPLE["c幽幽子.png"][0]=="director")
+  assert(FileAccess.get_sha256("res://art/field/director.webp")=="31b1ea2eacb29330edc6d2eb0711282b3c19223142adbe7a6442e0cb1ae2ddb8")
+  assert(g.field_art.people.walk.ROWS["c幽幽子.png"]==5)
   if skip:
    # Simulate a misplaced player in a pre-0.6.24 conversation save.
    g.actions.poses["-1"][1]=0

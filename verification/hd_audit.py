@@ -7,7 +7,9 @@ os.chdir(Path(__file__).resolve().parents[1])
 root=Path("hd_ch1")
 rows=json.loads((root/"index.json").read_bytes())
 files={p.name for p in Path("assets").iterdir() if p.suffix.lower() in {".png",".jpg",".ogv"}}
-assert set(rows)==files
+assert len({r[0].casefold() for r in rows.values()})==len(rows)
+assert all(Path(v[0]).stem==Path(k).stem for k,v in rows.items())
+assert set(rows)==files,(files-set(rows),set(rows)-files)
 totals=[0,0]
 for name,row in rows.items():
     target,w,h,factor,kind,digest=row[:6]
@@ -23,9 +25,12 @@ for name,row in rows.items():
         continue
     with Image.open(src) as original,Image.open(dst) as result:
         assert original.size==(w,h) and result.size==(w*factor,h*factor),name
-        if "A" in original.getbands() or "transparency" in original.info:
+        if isinstance(row[-1],dict):
+            base=rows[row[-1]["xor"]]
+            assert base[1:4]==row[1:4] and not isinstance(base[-1],dict)
+        elif original.convert("RGBA").getchannel("A").getextrema()[0]<255:
             assert "A" in result.getbands(),name
-        result.verify()
+        result.load()
     totals[0]+=w*h
     totals[1]+=w*h*factor*factor
 assert Image.open(root/"zhenkai.png").size==(4096,4096)

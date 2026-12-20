@@ -7,40 +7,55 @@ def main(engine):
     os.chdir(Path(__file__).resolve().parents[1])
     for folder in ("logs","reports","traces"):
         (Path("verification")/folder).mkdir(exist_ok=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/menu_audit.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/audit.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/passages_audit.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/lesson_audit.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/scene_audit.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/town_order.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/map_show_audit.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/story_entry_audit.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/field_audit.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/reference.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/win_trace.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/book_routes.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/tutorial_trace.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/tutorial_trace.py","client-skip-battle"],check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/tutorial_trace.py","client-fresh-battle"],check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/p0_audit.py"],check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "tools/check_resources.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/check_hd_effects.py"], check=True)
-    subprocess.run([sys.executable, "-X", "utf8", "verification/check_effect_audio.py"], check=True)
+    for audit in ("original_events","mod_ch2_compare","ch2_deferred","reconcile_events"):
+        subprocess.run([sys.executable, "-X", "utf8", "verification/"+audit+".py"], check=True)
+    events_only = "--events" in sys.argv
+    if not events_only:
+        subprocess.run([sys.executable, "-X", "utf8", "verification/menu_audit.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/audit.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/passages_audit.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/lesson_audit.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/scene_audit.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/town_order.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/map_show_audit.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/story_entry_audit.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/field_audit.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/reference.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/win_trace.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/book_routes.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/tutorial_trace.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/tutorial_trace.py","client-skip-battle"],check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/tutorial_trace.py","client-fresh-battle"],check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/p0_audit.py"],check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "tools/check_resources.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/check_hd_effects.py"], check=True)
+        subprocess.run([sys.executable, "-X", "utf8", "verification/check_effect_audio.py"], check=True)
     suites = [
-        ("all-skills","all_skills",["All skills OK 82 effects 98"]),
-        ("map-roundtrip","map_roundtrip",["Roundtrip counts 44 62 3","Map roundtrip OK"]),
+        ("glass-shard","glass_shard",["Glass shard OK"]),
+        ("reward-sound","reward_sound",["PCM event_loss","PCM event_gain","Reward sounds OK"]),
+        ("desert-steps","desert_steps",["Desert encounters OK"]),
+        ("quantity-gear","quantity_gear",["Equipment triggers OK 13","Quantity and weapons OK"]),
+        ("visitors","visitor_check",["Visitors OK"]),
+        ("forest-portal","forest_portal",["FOREST PORTAL OK"]),
+        ("threshold-audio","threshold_audio",["Threshold sounds OK 8","Original reactions and facing OK"]),
+        ("all-skills","all_skills",["All skills OK 138 effects 160"]),
+        ("frontier-walk","frontier_walk",["Walk sheets OK"]),
+        ("saloon","saloon",["Suite 0 field 27","Contest V25=29 OK"]),
+        ("desert","desert",["Desert movement and settle OK","HD townspeople 9","Desert and town V25=26 OK"]),
+        ("interlude","interlude_save",["Mirror hall roundtrip and nine equipment formulas OK","Chapter 2 opening both choices and reload OK"]),
+        ("map-roundtrip","map_roundtrip",["Roundtrip counts 48 62 46","Map roundtrip OK"]),
         ("retry","retry_check",["Retry limits and restore OK","Hero and story exclusions OK"]),
         ("chests","chest_check",["Gold chest OK 011/22/1","Gold chest OK 026/5/1","Facing chest OK"]),
         ("cinema","cine_check",["Youmu tone and reset OK","Cinema checks OK"]),
         ("forest","forest_check",["Four steps OK","Signs and fish OK","Fade OK","Dinner seats OK","Stable conversation camera OK"]),
         ("test-transitions","scene_cut_check",["Transfer OK 7 -> 10","Transfer OK 10 -> 3","Transfer OK 3 -> 10","Transfer OK 10 -> 11","Door pairs OK","Meals OK","Recovery OK","Room transfer OK"]),
-        ("street","street_check",["Chest OK 46","Street extras removed","Foliage OK","Exit OK 6 field","Exit OK 7 field","Exit OK 8 field","Auto story OK false","Auto story OK true"]),
-        ("ui_layout","contact_capture_check",["Dialogue layout OK 1850","Contact display OK","Chapter timing OK","Map timing OK","Pose contacts OK"]),
+        ("street","street_check",["Chest OK 84","Street extras removed","Foliage OK","Exit OK 6 field","Exit OK 7 field","Exit OK 8 field","Auto story OK false","Auto story OK true"]),
+        ("ui_layout","contact_capture_check",["Dialogue layout OK 5487","Contact display OK","Chapter timing OK","Map timing OK","Pose contacts OK"]),
         ("map_show","map_show_check",["Train OK","Movement OK","Blocked and through OK","Fog OK","Camera OK"]),
         ("field","field_check",["Gate order OK 13","Gate order OK 14","Honey branch OK -1","Honey branch OK 0","Honey branch OK 1","Eight independent side combinations OK","Permanent OK Map026/31/1","Permanent OK Map168/7/1","Bee escape wait and reentry OK","Temporary erase, escape, respawn and rewards OK","Recovery OK 7 devices 17 uses"]),
         ("resources","resources_check",["Resource overrides OK"]),
         ("platform","platform_check",["Platform extensions OK","Localized rows OK"]),
-        ("passages","passages_check",["Passages OK 170540 directions 1102 pages","Page refresh and retry OK","Touch pages and crossing OK","Touch transfer OK"]),
+        ("passages","passages_check",["Passages OK 392728 directions 2514 pages","Page refresh and retry OK","Touch pages and crossing OK","Touch transfer OK"]),
         ("migration","save_check",["Save migration OK"]),
         ("score","score_check",["Score audio OK"]),
         ("dialogue","dialogue_check",["Dialogue reveal and skip OK"]),
@@ -60,7 +75,7 @@ def main(engine):
     ]
     suites.append(("master-audio","master_audio",["Master audio OK"]))
     suites.append(("ink-test","ink_check",["Icons: 187 distinct: 187","Original HD sprites: 95","Recovery atlas OK"]))
-    suites.append(("scale66","scale66",["Journal OK 44","Enemy proportions OK"]))
+    suites.append(("scale66","scale66",["Journal OK 464","Enemy proportions OK"]))
     suites.append(("polish65","polish65",["Hold Ctrl OK","HD enemy attacks OK","Far patrol true","Focus and profiles OK","Punch ticks 0","Punch ticks 7"]))
     suites.append(("punch-check","punch_capture",["Three punches OK 0","Miss and fallen OK 7"]))
     suites.append(("water-check","water_check",["Side event party OK","Sewer switches, bridge, bat and recovery OK"]))
@@ -81,14 +96,26 @@ def main(engine):
     suites.append(("ring-test","ring_check",["Wheel OK","Collapse sync OK","Combo sequence OK","Early costumes OK","Cast victory OK","Target confirmation OK","Pause and tabs OK","Attack OK","Subframes OK","Item targets OK","Results OK","Backlog OK","Quick victory OK","Quick defeat OK"]))
     for route in (("normal", "alternate", "hero_route", "natural", "lean") if "--full-routes" in sys.argv else ()) :
         suites.append((route, "check", (["Pharmacy visit OK","Hero route recovery OK","Hero route S711=1","Outcome 17 victory"] if route=="hero_route" else [])+["Recruitment boundary OK","Talent switch 217 OK", "Honey reminder and second confirmation OK","30 field 10 ", "Continuous route 11 battles V25=24 OK", "V25=22", "Troops [1, 2, 8, 15, 13, 16, 17, 19, 18, 27]", "Battle restore OK", "buffs, timeout OK"]))
+    suites.extend([
+        ("chapter-audio","chapter_audio",["Chapter audio PCM OK 72","Battle audio routing OK 24"]),
+        ("chapter-revisit","chapter_two",["Revisit balloon OK"]),
+    ])
+    if events_only:
+        selected={"glass-shard","quantity-gear","desert-steps","chapter-audio","chapter-revisit","reward-sound","visitors","threshold-audio","street","map-roundtrip","platform","ui_layout","story-gestures","journal36","replay27"}
+        if "--full-routes" in sys.argv:selected.update(("normal","alternate","hero_route","natural","lean"))
+        suites=[s for s in suites if s[0] in selected]
+        assert len(suites)==len(selected),selected-{s[0] for s in suites}
     for name, script, checks in suites:
-        cmd = [engine, "--headless", "--path", ".", "--script", "tests/"+script+".gd", "--quit-after", "1300", "--", "--"+name]
+        cmd = [engine, "--headless", "--path", ".", "--script", "tests/"+script+".gd", "--quit-after", "6000" if name in ("chapter-audio","chapter-revisit") else "1300", "--", "--"+name]
+        if name=="threshold-audio":cmd.extend(["--test-doors","--test-sound"])
+        if name in ("reward-sound","chapter-audio"):cmd.append("--test-sound")
+        if name=="chapter-revisit":cmd.extend(["--revisit","--test-sound"])
         if name in ("natural","lean"):
             checks=[m for m in checks if m not in ("Battle restore OK","buffs, timeout OK")]+["No injected supplies"]
             if name=="natural":checks+=["Natural route recovery OK","Merchant receipt 8","Merchant receipt 7"]
         if name=="story-gestures":cmd.extend(["--test-transitions","--test-sound"])
         if name in ("punch-check","polish65"):cmd.append("--test-sound")
-        if name in ("water-check","dojo-check","cinema","dining34","journal36"):cmd.append("--test-transitions")
+        if name in ("saloon","water-check","dojo-check","cinema","dining34","journal36"):cmd.append("--test-transitions")
         if name in ("test-transitions","map-roundtrip","entrances"):cmd.append("--test-doors")
         if name.startswith("client-"):cmd.append("--sample="+name)
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=90)
